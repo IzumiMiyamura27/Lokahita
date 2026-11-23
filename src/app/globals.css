@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f5f0e4;
+  --color-cream: #fbf8f0;
+  --color-parch: #efe8d6;
+  --color-ink: #12201a;
+  --color-ink-2: #1c2e25;
+  --color-night: #0b1611;
+  --color-night-2: #102018;
+  --color-leaf: #2e6b4f;
+  --color-leaf-2: #3e7c59;
+  --color-marigold: #e39a2d;
+  --color-marigold-2: #efb04a;
+  --color-saffron: #c97a2b;
+  --color-terra: #c4553b;
+  --color-mist: #e3dcc9;
+  --color-sage: #8fa893;
+  --color-dusk: #5c6f60;
+  /* constant light-on-dark foreground — never theme-flipped */
+  --color-foam: #fbf8f0;
+
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(18, 32, 26, 0.06), 0 12px 32px -12px rgba(18, 32, 26, 0.22);
+  --shadow-lift: 0 2px 4px rgba(18, 32, 26, 0.08), 0 24px 48px -16px rgba(18, 32, 26, 0.3);
+
+  --animate-marquee: marquee 36s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-pulse-dot: pulseDot 1.6s ease-in-out infinite;
+  --animate-spin-slow: spin 14s linear infinite;
+  --animate-typing: typing 1.2s ease-in-out infinite;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(var(--fl-rot, 0deg)); }
+    50% { transform: translateY(-14px) rotate(var(--fl-rot, 0deg)); }
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+  }
+  @keyframes typing {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+    30% { transform: translateY(-4px); opacity: 1; }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --expo-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --expo-in: cubic-bezier(0.64, 0, 0.35, 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark theme — semantic token inversion.                               */
+/* Surfaces + body ink flip; accent palette brightened for legibility.  */
+/* ------------------------------------------------------------------ */
+.dark {
+  color-scheme: dark;
+  --color-paper: #0e1713;
+  --color-cream: #17241c;
+  --color-parch: #111c15;
+  --color-ink: #ece4d2;
+  --color-ink-2: #f4eee0;
+  --color-night: #070d0a;
+  --color-night-2: #0d1712;
+  --color-mist: #2c3b31;
+  --color-sage: #5f7a66;
+  --color-dusk: #93a698;
+  --color-leaf: #57a67e;
+  --color-leaf-2: #74bd93;
+  --color-saffron: #d9943e;
+  --color-terra: #d4704f;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.4), 0 24px 48px -16px rgba(0, 0, 0, 0.65);
+}
+
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+main,
+header,
+footer,
+section,
+article,
+nav {
+  max-width: 100%;
+}
+
+main {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+img,
+video,
+iframe,
+svg {
+  max-width: 100%;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  min-width: 0;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-marigold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .grain::after {
+    display: none;
+  }
+}
+
+::selection {
+  background: var(--color-marigold);
+  color: var(--color-night);
+}
+
+/* film grain */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* block-print motif band */
+.blockprint {
+  background-image:
+    radial-gradient(circle at 12px 12px, color-mix(in srgb, currentColor 16%, transparent) 2.4px, transparent 2.6px),
+    radial-gradient(circle at 36px 36px, color-mix(in srgb, currentColor 10%, transparent) 1.8px, transparent 2px);
+  background-size: 48px 48px;
+}
+
+.henna-frame {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, currentColor 22%, transparent) 0 2px,
+    transparent 2px 9px
+  );
+}
+
+.font-display { font-family: var(--font-display); }
+.font-sans { font-family: var(--font-sans); }
+
+.text-balance { text-wrap: balance; }
+.text-pretty { text-wrap: pretty; }
+
+/* headline accent */
+.display-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 560;
+  font-variation-settings: "opsz" 144;
+}
+
+/* link underline sweep */
+.link-sweep {
+  position: relative;
+}
+.link-sweep::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  height: 2px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.link-sweep:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* custom range slider */
+input[type="range"].proximity {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-marigold) 0%,
+    var(--color-marigold) var(--fill, 30%),
+    var(--color-mist) var(--fill, 30%),
+    var(--color-mist) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].proximity::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-night);
+  border: 4px solid var(--color-marigold);
+  box-shadow: 0 4px 12px rgba(18, 32, 26, 0.35);
+  transition: transform 0.2s ease;
+}
+input[type="range"].proximity::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+input[type="range"].proximity::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-night);
+  border: 4px solid var(--color-marigold);
+  box-shadow: 0 4px 12px rgba(18, 32, 26, 0.35);
+}
+
+/* progress shimmer */
+.shimmer {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmerMove 2.4s linear infinite;
+}
+@keyframes shimmerMove {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* chat scrollbars & general */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 30%, transparent) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-ink) 26%, transparent);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track { background: transparent; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* wizard loader ring */
+.ring-track {
+  background:
+    radial-gradient(farthest-side, var(--color-marigold) 94%, transparent) top / 14px 14px no-repeat,
+    conic-gradient(transparent 30%, var(--color-marigold) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 0);
+  animation: spin 1.1s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ThreeUI shader frame — mirrors the library's own frame class pattern */
+.t3ui-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* radar sweep — must rotate around the viewBox centre, not the page origin */
+@keyframes radarSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.radar-spin {
+  transform-box: view-box;
+  animation: radarSpin 4s linear infinite;
+  will-change: transform;
+}
+
+/* vertical text */
+.v-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+/* dotted connector */
+.dot-leader {
+  background-image: linear-gradient(to right, currentColor 1.5px, transparent 1.5px);
+  background-size: 7px 1.5px;
+  background-repeat: repeat-x;
+  background-position: center;
+}

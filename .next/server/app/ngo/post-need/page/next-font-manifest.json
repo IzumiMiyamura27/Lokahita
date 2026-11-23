@@ -1,0 +1,12 @@
+{
+  "pages": {},
+  "app": {
+    "[project]/src/app/ngo/post-need/page": [
+      "static/media/8010b10db0d5feb2-s.p.0j~~wvhvc~~2a.woff2",
+      "static/media/791bf8c4bb753ed6-s.p.0524igg32t-c1.woff2",
+      "static/media/0c89a48fa5027cee-s.p.0rd3rjvnnhw7n.woff2"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pagesUsingSizeAdjust": false
+}

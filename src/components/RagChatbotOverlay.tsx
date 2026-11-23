@@ -1,0 +1,269 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { URGENCY_META, type Urgency } from "@/lib/constants";
+import { ProgressBar } from "./ui-bits";
+
+interface MatchCard {
+  id: string;
+  title: string;
+  ngoName: string;
+  urgency: Urgency;
+  distanceKm: number | null;
+  fulfillmentPct: number;
+  remainingUnits: number;
+  unit: string;
+  locationCity: string;
+  finalScore: number;
+}
+
+interface PipelineStage {
+  stage: string;
+  detail: string;
+}
+
+interface Message {
+  role: "user" | "assistant";
+  text: string;
+  matches?: MatchCard[];
+  pipeline?: PipelineStage[];
+}
+
+const SUGGESTIONS = [
+  "Winter blankets near Mumbai",
+  "Teach kids this weekend",
+  "Medical camps I can fund",
+  "Urgent food needs in Delhi",
+];
+
+const GREETING: Message = {
+  role: "assistant",
+  text: "Namaste. I'm Lokahita's matching engine — I search a live semantic index of verified NGO needs using meaning, distance, urgency and your skills. What would you like to give today?",
+};
+
+export default function RagChatbotOverlay() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([GREETING]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  // No AI assistant on auth pages
+  const aiHidden = pathname === "/login" || pathname === "/register";
+
+  useEffect(() => {
+    if (aiHidden) setOpen(false);
+  }, [aiHidden]);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      setOpen(true);
+      const q = (e as CustomEvent<{ query?: string }>).detail?.query?.trim();
+      if (q) {
+        window.setTimeout(() => send(q), 350);
+      }
+    };
+    window.addEventListener("lokahita:open-chat", handler);
+    return () => window.removeEventListener("lokahita:open-chat", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy, open]);
+
+  async function send(text: string) {
+    const query = text.trim();
+    if (!query || busy) return;
+    setInput("");
+    setMessages((m) => [...m, { role: "user", text: query }]);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/ai/match-search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, limit: 3 }),
+      });
+      const data = await res.json();
+      setMessages((m) => [...m, { role: "assistant", text: data.reply, matches: data.matches, pipeline: data.pipeline }]);
+    } catch {
+      setMessages((m) => [...m, { role: "assistant", text: "The index hiccuped for a moment — please try that again." }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Auth pages get no AI assistant — no trigger, no panel
+  if (aiHidden) return null;
+
+  return (
+    <>
+      {/* Floating trigger */}
+      <motion.button
+        onClick={() => setOpen((v) => !v)}
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ delay: 1, type: "spring", damping: 14 }}
+        className="fixed right-5 bottom-5 z-[65] grid h-14 w-14 place-items-center overflow-hidden rounded-full bg-marigold text-night shadow-lift transition-transform hover:scale-105 md:right-8 md:bottom-8"
+        aria-label="Ask Lokahita"
+      >
+        <span className="shimmer absolute inset-0" />
+        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 40, scale: 0.96 }}
+            transition={{ type: "spring", damping: 24, stiffness: 300 }}
+            className="fixed right-4 bottom-22 z-[66] flex h-[min(620px,calc(100dvh-7.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.6rem] border border-ink/10 bg-cream shadow-lift md:right-8 md:bottom-26"
+          >
+            {/* header */}
+            <div className="flex items-center justify-between bg-night px-5 py-4 text-foam">
+              <div className="flex items-center gap-3">
+                <span className="relative grid h-9 w-9 place-items-center rounded-full bg-marigold/20">
+                  <Sparkles className="h-4 w-4 text-marigold" />
+                  <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse-dot rounded-full bg-leaf-2" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold">Ask Lokahita</p>
+                  <p className="text-[0.62rem] tracking-wider text-foam/50 uppercase">RAG · 384-dim vector index · live</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setMessages([GREETING])}
+                className="rounded-full p-2 text-foam/50 transition-colors hover:bg-foam/10 hover:text-foam"
+                title="Restart"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* messages */}
+            <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-5">
+              {messages.map((m, i) => (
+                <motion.div key={i} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+                  {m.role === "user" ? (
+                    <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-night px-4 py-2.5 text-sm text-foam">{m.text}</div>
+                  ) : (
+                    <div className="max-w-[92%]">
+                      <div className="rounded-2xl rounded-bl-sm border border-ink/8 bg-paper px-4 py-3 text-[0.85rem] leading-relaxed text-ink/80 text-pretty">
+                        {m.text}
+                      </div>
+                      {m.pipeline && m.pipeline.length > 0 && (
+                        <details className="mt-2 rounded-xl border border-ink/8 bg-paper/70 px-3 py-2">
+                          <summary className="cursor-pointer text-[0.62rem] font-bold tracking-[0.18em] text-ink/40 uppercase">
+                            Retrieval pipeline · {m.pipeline.length} stages
+                          </summary>
+                          <ol className="mt-2 space-y-1.5">
+                            {m.pipeline.map((p, idx) => (
+                              <li key={p.stage} className="flex gap-2 text-[0.64rem] leading-snug text-ink/55">
+                                <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-marigold/20 text-[0.5rem] font-bold text-saffron">
+                                  {idx + 1}
+                                </span>
+                                <span>
+                                  <span className="font-semibold text-ink/75">{p.stage}</span> — {p.detail}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      )}
+                      {m.matches && m.matches.length > 0 && (
+                        <div className="mt-2.5 space-y-2">
+                          {m.matches.map((card) => (
+                            <div key={card.id} className="rounded-2xl border border-ink/10 bg-cream p-3.5 shadow-card">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-[0.68rem] font-semibold text-ink/50">{card.ngoName}</span>
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[0.58rem] font-bold tracking-wider uppercase"
+                                  style={{ background: URGENCY_META[card.urgency].bg, color: URGENCY_META[card.urgency].color }}
+                                >
+                                  {URGENCY_META[card.urgency].label}
+                                </span>
+                              </div>
+                              <p className="font-display mt-1 text-[0.95rem] leading-snug font-medium text-balance">{card.title}</p>
+                              <div className="mt-2 flex items-center gap-2">
+                                <ProgressBar pct={card.fulfillmentPct} />
+                                <span className="shrink-0 text-[0.66rem] font-semibold text-saffron">{card.fulfillmentPct}%</span>
+                              </div>
+                              <div className="mt-2.5 flex items-center justify-between text-[0.64rem] text-ink/45">
+                                <span>
+                                  {card.locationCity}
+                                  {card.distanceKm != null && ` · ${card.distanceKm.toFixed(0)} km`} · score {(card.finalScore * 100).toFixed(0)}
+                                </span>
+                                <Link
+                                  href={`/needs/${card.id}`}
+                                  onClick={() => setOpen(false)}
+                                  className="flex items-center gap-0.5 font-semibold text-saffron hover:text-night"
+                                >
+                                  Act <ArrowUpRight className="h-3 w-3" />
+                                </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
+              ))}
+              {busy && (
+                <div className="flex gap-1.5 px-2 py-1">
+                  {[0, 1, 2].map((d) => (
+                    <span key={d} className="h-2 w-2 animate-typing rounded-full bg-saffron" style={{ animationDelay: `${d * 0.18}s` }} />
+                  ))}
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* suggestions */}
+            {messages.length === 1 && (
+              <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => send(s)}
+                    className="rounded-full border border-ink/12 bg-paper px-3 py-1.5 text-[0.68rem] font-medium text-ink/65 transition-all hover:border-marigold hover:bg-marigold/15 hover:text-saffron"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(input);
+              }}
+              className="flex items-center gap-2 border-t border-ink/8 bg-paper px-3 py-3"
+            >
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                aria-label="Message the Lokahita matching assistant"
+                className="flex-1 bg-transparent px-2 text-[0.85rem] font-medium outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!input.trim() || busy}
+                className="grid h-9 w-9 place-items-center rounded-full bg-night text-foam transition-all hover:bg-saffron disabled:opacity-30"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

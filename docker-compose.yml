@@ -1,0 +1,97 @@
+# =====================================================================
+# Lokahita — full three-tier stack
+#
+#   React/Next.js frontend  ->  Spring Boot (Java 17 + Hibernate + Maven)
+#                           ->  FastAPI (Python ML + RAG)  ->  Gemini
+#                           ->  PostgreSQL
+#
+# Start everything:   docker compose up --build
+# =====================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---------------------------------------------------------------
+  # Python AI microservice — the ML half of the request path.
+  # NLP -> Sentiment -> SentenceTransformer -> FAISS -> Cosine
+  # -> Recommendation -> Retrieve NGO info -> RAG -> Gemini
+  # ---------------------------------------------------------------
+  ai-service:
+    build: ./ai-service
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+    ports:
+      - "8100:8100"
+    volumes:
+      - modelcache:/models
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8100/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------
+  # Java core backend — Spring Boot 3 + Hibernate (JPA), built by Maven.
+  # Owns the lifecycle state machines, JWT sessions and payments.
+  # ---------------------------------------------------------------
+  backend:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      AI_SERVICE_URL: http://ai-service:8100
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-lokahita-dev-jwt-secret-do-not-ship}
+      ADMIN_ACCESS_CODE: ${ADMIN_ACCESS_CODE:-LOKAHITA-OPS}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  # ---------------------------------------------------------------
+  # Next.js (React) frontend. Talks to Spring Boot when BACKEND_URL
+  # is set; otherwise serves its own edge implementation.
+  # ---------------------------------------------------------------
+  frontend:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app_db
+      BACKEND_URL: http://backend:8080
+      AI_SERVICE_URL: http://ai-service:8100
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-lokahita-dev-jwt-secret-do-not-ship}
+      ADMIN_ACCESS_CODE: ${ADMIN_ACCESS_CODE:-LOKAHITA-OPS}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  pgdata:
+  modelcache:

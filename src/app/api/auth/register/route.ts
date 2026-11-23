@@ -1,0 +1,75 @@
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { CITIES } from "@/lib/constants";
+import { createSession, hashPassword, jsonWithSession, publicUser } from "@/lib/auth";
+import { eq } from "drizzle-orm";
+
+export const dynamic = "force-dynamic";
+
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Account types offered at registration. */
+const ROLES = ["DONOR", "NGO", "ADMIN"] as const;
+
+type Role = (typeof ROLES)[number];
+
+/** Operations accounts can read applicant PII, so they need an issued code. */
+function adminCodeIsValid(code: string | undefined): boolean {
+  const expected = process.env.ADMIN_ACCESS_CODE ?? "LOKAHITA-OPS";
+  return typeof code === "string" && code.trim().toUpperCase() === expected.toUpperCase();
+}
+
+/** POST /api/auth/register — create account (or claim a passwordless demo account) + session. */
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => null)) as {
+    name?: string;
+    email?: string;
+    password?: string;
+    role?: Role;
+    city?: string;
+    skills?: string[];
+    adminCode?: string;
+  } | null;
+
+  const name = body?.name?.trim() ?? "";
+  const email = body?.email?.trim().toLowerCase() ?? "";
+  const password = body?.password ?? "";
+  const role = body?.role && ROLES.includes(body.role) ? body.role : "DONOR";
+
+  if (name.length < 2) return Response.json({ error: "Please enter your full name" }, { status: 422 });
+  if (!EMAIL_RX.test(email)) return Response.json({ error: "Enter a valid email address" }, { status: 422 });
+  if (password.length < 8) return Response.json({ error: "Password must be at least 8 characters" }, { status: 422 });
+  if (role === "ADMIN" && !adminCodeIsValid(body?.adminCode)) {
+    return Response.json({ error: "A valid operations access code is required for admin accounts" }, { status: 403 });
+  }
+
+  const city = CITIES.find((c) => c.name === body?.city) ?? CITIES[0];
+  const skills = Array.isArray(body?.skills) ? body.skills.slice(0, 6) : [];
+  const { salt, hash } = hashPassword(password);
+
+  const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+  let user;
+  if (existing[0]) {
+    if (existing[0].passwordHash) {
+      return Response.json({ error: "This email is already registered — sign in instead" }, { status: 409 });
+    }
+    // Claim a seeded, passwordless account
+    user = (
+      await db
+        .update(users)
+        .set({ passwordHash: hash, passwordSalt: salt, name, role, city: city.name, lat: city.lat, lng: city.lng, skills })
+        .where(eq(users.id, existing[0].id))
+        .returning()
+    )[0];
+  } else {
+    user = (
+      await db
+        .insert(users)
+        .values({ name, email, role, city: city.name, lat: city.lat, lng: city.lng, skills, passwordHash: hash, passwordSalt: salt })
+        .returning()
+    )[0];
+  }
+
+  const { token, expiresAt } = await createSession(user);
+  return jsonWithSession({ user: publicUser(user) }, token, expiresAt, 201);
+}

@@ -1,0 +1,267 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { BadgeCheck, ChevronDown, Layers, LogOut, Menu, ShieldCheck, Sparkles, User, X } from "lucide-react";
+import { ThemeToggleButton } from "./theme-toggle";
+
+const PUBLIC_LINKS = [
+  { href: "/explore", label: "Explore" },
+  { href: "/radar", label: "Radar" },
+  { href: "/ngos", label: "Organisations" },
+  { href: "/about", label: "About" },
+];
+
+interface Me {
+  user: { id: string; name: string; email: string; role: "DONOR" | "VOLUNTEER" | "NGO" | "ADMIN"; city: string | null; skills: string[] };
+  ngo: { id: string; name: string; isVerified: boolean; badge: string } | null;
+}
+
+export function Logo({ dark = false }: { dark?: boolean }) {
+  return (
+    <Link href="/" aria-label="Lokahita home" className="group flex min-w-0 items-center gap-2.5">
+      <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-marigold text-night transition-transform duration-500 group-hover:rotate-[20deg]">
+        <svg viewBox="0 0 24 24" className="h-5.5 w-5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M12 21c-4 0-7-2.6-7-6 2.6 0 5 1 7 3.2C14 16 16.4 15 19 15c0 3.4-3 6-7 6Z" />
+          <path d="M12 18.2V7.5" />
+          <path d="M12 7.5C9.5 5.2 8 3 8 3s2.4.5 4 2.5C13.6 3.5 16 3 16 3s-1.5 2.2-4 4.5Z" />
+        </svg>
+      </span>
+      <span className="leading-none">
+        <span className={`font-display text-[1.35rem] font-semibold tracking-tight ${dark ? "text-foam" : "text-ink"}`}>
+          Lokahita
+        </span>
+        <span className={`block text-[0.55rem] font-medium tracking-[0.28em] uppercase ${dark ? "text-foam/60" : "text-ink/50"}`}>
+          लोकहिताय · for all
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+export default function Nav() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const isAuthRoute = pathname === "/login" || pathname === "/register";
+
+  const fetchMe = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me");
+      setMe(res.ok ? await res.json() : null);
+    } catch {
+      setMe(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMe();
+    const onChanged = () => fetchMe();
+    window.addEventListener("lokahita:auth-changed", onChanged);
+    return () => window.removeEventListener("lokahita:auth-changed", onChanged);
+  }, [fetchMe]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    setOpen(false);
+    setMenuOpen(false);
+    fetchMe();
+  }, [pathname, fetchMe]);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setMe(null);
+    setMenuOpen(false);
+    window.dispatchEvent(new CustomEvent("lokahita:auth-changed"));
+    router.push("/");
+    router.refresh();
+  }
+
+  const initials = me
+    ? me.user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
+    : "";
+
+  const navLinks = [
+    ...PUBLIC_LINKS,
+    ...(me?.user.role === "DONOR" ? [{ href: "/giving", label: "My Giving" }] : []),
+    ...(me?.user.role === "NGO"
+      ? [
+          { href: "/ngo/post-need", label: "Post a Need" },
+          { href: "/ngo/dashboard", label: "NGO Portal" },
+        ]
+      : []),
+    ...(me?.user.role === "ADMIN" ? [{ href: "/admin/verifications", label: "Admin" }] : []),
+  ];
+
+  // Auth pages render their own minimal chrome — hide the global navbar there
+  if (isAuthRoute) return null;
+
+  const accountLinks: Array<{ href: string; label: string; icon: typeof User }> = me
+    ? [
+        ...(me.user.role === "DONOR" ? [{ href: "/giving", label: "My giving ledger", icon: Layers }] : []),
+        ...(me.user.role === "NGO"
+          ? [{ href: "/ngo/dashboard", label: "NGO portal", icon: Layers }, { href: "/ngo/post-need", label: "Post a need", icon: BadgeCheck }]
+          : []),
+        ...(me.user.role === "ADMIN" ? [{ href: "/admin/verifications", label: "Verification queue", icon: ShieldCheck }] : []),
+        ...(me.user.role === "VOLUNTEER" ? [{ href: "/explore", label: "Find matched needs", icon: Sparkles }] : []),
+      ]
+    : [];
+
+  return (
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
+        scrolled ? "bg-paper/85 shadow-[0_1px_0_rgba(18,32,26,0.08)] backdrop-blur-xl" : "bg-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 md:px-8">
+        <Logo />
+        <nav className="hidden items-center gap-7 xl:flex">
+          {navLinks.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className={`link-sweep text-[0.8rem] font-medium tracking-[0.14em] uppercase transition-colors ${
+                pathname.startsWith(l.href) ? "text-saffron" : "text-ink/70 hover:text-ink"
+              }`}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent("lokahita:open-chat"))}
+            className="hidden items-center gap-2 rounded-full border border-ink/15 bg-cream/70 px-4 py-2 text-[0.8rem] font-medium text-ink/80 transition-all hover:border-marigold hover:bg-marigold/15 md:flex"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-saffron" />
+            Ask Lokahita
+          </button>
+
+          <ThemeToggleButton className="hidden md:grid" />
+
+          {me ? (
+            <div ref={menuRef} className="relative">
+              <button
+                onClick={() => setMenuOpen((v) => !v)}
+                className="flex items-center gap-2 rounded-full border border-ink/12 bg-cream/80 py-1.5 pr-3 pl-1.5 transition-all hover:border-marigold hover:shadow-card"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-night text-[0.7rem] font-bold text-marigold">
+                  {initials}
+                </span>
+                <span className="hidden max-w-24 truncate text-[0.78rem] font-semibold md:block">{me.user.name.split(" ")[0]}</span>
+                <ChevronDown className={`h-3.5 w-3.5 text-ink/40 transition-transform ${menuOpen ? "rotate-180" : ""}`} />
+              </button>
+              <AnimatePresence>
+                {menuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.18 }}
+                    className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-ink/10 bg-cream shadow-lift"
+                  >
+                    <div className="border-b border-ink/8 bg-paper px-5 py-4">
+                      <p className="truncate text-[0.88rem] font-semibold">{me.user.name}</p>
+                      <p className="truncate text-[0.68rem] text-ink/45">{me.user.email}</p>
+                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-marigold/15 px-2.5 py-1 text-[0.6rem] font-bold tracking-widest text-saffron uppercase">
+                        {me.ngo?.isVerified && <ShieldCheck className="h-3 w-3" />}
+                        {me.user.role}
+                      </span>
+                    </div>
+                    <div className="p-2">
+                      {accountLinks.map((l) => (
+                        <Link key={l.href + l.label} href={l.href} onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[0.82rem] font-medium text-ink/75 transition-colors hover:bg-marigold/12 hover:text-ink">
+                          <l.icon className="h-3.5 w-3.5 text-saffron" /> {l.label}
+                        </Link>
+                      ))}
+                      <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[0.82rem] font-medium text-terra transition-colors hover:bg-terra/10">
+                        <LogOut className="h-3.5 w-3.5" /> Sign out
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ) : (
+            <>
+              <Link href="/login" className="hidden rounded-full px-4 py-2.5 text-[0.82rem] font-semibold text-ink/70 transition-colors hover:text-ink md:block">
+                Sign in
+              </Link>
+              <Link href="/register" className="hidden rounded-full bg-night px-5 py-2.5 text-[0.82rem] font-semibold text-foam transition-all hover:bg-ink-2 hover:shadow-lift md:block">
+                Create account
+              </Link>
+            </>
+          )}
+
+          <ThemeToggleButton className="md:hidden" />
+          <button
+            onClick={() => setOpen((v) => !v)}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ink/15 xl:hidden"
+            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            type="button"
+          >
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.nav
+            id="mobile-navigation"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-ink/10 bg-paper/98 backdrop-blur-xl xl:hidden"
+          >
+            <div className="flex flex-col gap-1 px-5 py-4">
+              {navLinks.map((l) => (
+                <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink/80 hover:bg-marigold/15">
+                  {l.label}
+                </Link>
+              ))}
+              <div className="mt-3 flex gap-2 border-t border-ink/8 pt-4">
+                {me ? (
+                  <button onClick={logout} className="flex flex-1 items-center justify-center gap-2 rounded-full border border-terra/30 py-3 text-sm font-semibold text-terra">
+                    <LogOut className="h-4 w-4" /> Sign out ({me.user.name.split(" ")[0]})
+                  </button>
+                ) : (
+                  <>
+                    <Link href="/login" className="flex-1 rounded-full border border-ink/15 py-3 text-center text-sm font-semibold">
+                      Sign in
+                    </Link>
+                    <Link href="/register" className="flex-1 rounded-full bg-night py-3 text-center text-sm font-semibold text-foam">
+                      Create account
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
+    </header>
+  );
+}

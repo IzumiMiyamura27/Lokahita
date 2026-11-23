@@ -1,0 +1,321 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/api/admin/verifications/[id]/review",
+      "regex": "^/api/admin/verifications/([^/]+?)/review(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/admin/verifications/(?<nxtPid>[^/]+?)/review(?:/)?$"
+    },
+    {
+      "page": "/api/donation/[id]/receipt",
+      "regex": "^/api/donation/([^/]+?)/receipt(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/donation/(?<nxtPid>[^/]+?)/receipt(?:/)?$"
+    },
+    {
+      "page": "/api/needs/[id]",
+      "regex": "^/api/needs/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/needs/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/needs/[id]/evidence/[index]",
+      "regex": "^/api/needs/([^/]+?)/evidence/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPindex": "nxtPindex"
+      },
+      "namedRegex": "^/api/needs/(?<nxtPid>[^/]+?)/evidence/(?<nxtPindex>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/needs/[id]/proof",
+      "regex": "^/api/needs/([^/]+?)/proof(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/needs/(?<nxtPid>[^/]+?)/proof(?:/)?$"
+    },
+    {
+      "page": "/api/volunteer/match/[id]",
+      "regex": "^/api/volunteer/match/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/volunteer/match/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/needs/[id]",
+      "regex": "^/needs/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/needs/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/ngos/[id]",
+      "regex": "^/ngos/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/ngos/(?<nxtPid>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/about",
+      "regex": "^/about(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/about(?:/)?$"
+    },
+    {
+      "page": "/admin/verifications",
+      "regex": "^/admin/verifications(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/admin/verifications(?:/)?$"
+    },
+    {
+      "page": "/api/ai/extract",
+      "regex": "^/api/ai/extract(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ai/extract(?:/)?$"
+    },
+    {
+      "page": "/api/ai/match-search",
+      "regex": "^/api/ai/match\\-search(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ai/match\\-search(?:/)?$"
+    },
+    {
+      "page": "/api/ai/verify-document",
+      "regex": "^/api/ai/verify\\-document(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ai/verify\\-document(?:/)?$"
+    },
+    {
+      "page": "/api/auth/login",
+      "regex": "^/api/auth/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/auth/login(?:/)?$"
+    },
+    {
+      "page": "/api/auth/logout",
+      "regex": "^/api/auth/logout(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/auth/logout(?:/)?$"
+    },
+    {
+      "page": "/api/auth/me",
+      "regex": "^/api/auth/me(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/auth/me(?:/)?$"
+    },
+    {
+      "page": "/api/auth/register",
+      "regex": "^/api/auth/register(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/auth/register(?:/)?$"
+    },
+    {
+      "page": "/api/docs/sample",
+      "regex": "^/api/docs/sample(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/docs/sample(?:/)?$"
+    },
+    {
+      "page": "/api/donation/create-order",
+      "regex": "^/api/donation/create\\-order(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/donation/create\\-order(?:/)?$"
+    },
+    {
+      "page": "/api/donation/verify-payment",
+      "regex": "^/api/donation/verify\\-payment(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/donation/verify\\-payment(?:/)?$"
+    },
+    {
+      "page": "/api/donor/summary",
+      "regex": "^/api/donor/summary(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/donor/summary(?:/)?$"
+    },
+    {
+      "page": "/api/health",
+      "regex": "^/api/health(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/health(?:/)?$"
+    },
+    {
+      "page": "/api/needs",
+      "regex": "^/api/needs(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/needs(?:/)?$"
+    },
+    {
+      "page": "/api/ngo/dashboard",
+      "regex": "^/api/ngo/dashboard(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ngo/dashboard(?:/)?$"
+    },
+    {
+      "page": "/api/ngos",
+      "regex": "^/api/ngos(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ngos(?:/)?$"
+    },
+    {
+      "page": "/api/radar",
+      "regex": "^/api/radar(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/radar(?:/)?$"
+    },
+    {
+      "page": "/api/stats",
+      "regex": "^/api/stats(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/stats(?:/)?$"
+    },
+    {
+      "page": "/api/verifications",
+      "regex": "^/api/verifications(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/verifications(?:/)?$"
+    },
+    {
+      "page": "/api/volunteer/match",
+      "regex": "^/api/volunteer/match(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/volunteer/match(?:/)?$"
+    },
+    {
+      "page": "/explore",
+      "regex": "^/explore(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/explore(?:/)?$"
+    },
+    {
+      "page": "/giving",
+      "regex": "^/giving(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/giving(?:/)?$"
+    },
+    {
+      "page": "/icon.svg",
+      "regex": "^/icon\\.svg(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/icon\\.svg(?:/)?$"
+    },
+    {
+      "page": "/login",
+      "regex": "^/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/login(?:/)?$"
+    },
+    {
+      "page": "/manifest.webmanifest",
+      "regex": "^/manifest\\.webmanifest(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/manifest\\.webmanifest(?:/)?$"
+    },
+    {
+      "page": "/ngo/dashboard",
+      "regex": "^/ngo/dashboard(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ngo/dashboard(?:/)?$"
+    },
+    {
+      "page": "/ngo/post-need",
+      "regex": "^/ngo/post\\-need(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ngo/post\\-need(?:/)?$"
+    },
+    {
+      "page": "/ngo/verify",
+      "regex": "^/ngo/verify(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ngo/verify(?:/)?$"
+    },
+    {
+      "page": "/ngos",
+      "regex": "^/ngos(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ngos(?:/)?$"
+    },
+    {
+      "page": "/radar",
+      "regex": "^/radar(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/radar(?:/)?$"
+    },
+    {
+      "page": "/register",
+      "regex": "^/register(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/register(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": false,
+    "dynamicRSCPrerender": false
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}
