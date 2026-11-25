@@ -1,5 +1,4 @@
 <<<<<<< HEAD
-# Daan-Setu
 =======
 # Lokahita — AI-Powered Social Impact Platform
 
