@@ -6,7 +6,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "evaluate": "python scripts/evaluate.py",
+    "train:rf": "python ai-service/train_rf.py",
+    "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
     "@designcodeio/threeui": "^1.2.0",

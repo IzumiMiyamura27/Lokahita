@@ -76,15 +76,27 @@ export function remoteAiEnabled(): boolean {
 
 /**
  * Forward a request to the FastAPI service when it is configured.
+ * Generates and propagates distributed tracing headers (x-request-id).
  * Returns null on any failure so callers fall back to the local pipeline.
  */
-export async function callAiService<T>(path: string, body: unknown): Promise<T | null> {
+export async function callAiService<T>(
+  path: string,
+  body: unknown,
+  options?: { requestId?: string; method?: "GET" | "POST" },
+): Promise<T | null> {
   if (!SERVICES.aiServiceUrl) return null;
   try {
+    const reqId = options?.requestId ?? `lk_req_${Math.random().toString(36).substring(2, 10)}`;
+    const method = options?.method ?? "POST";
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "x-request-id": reqId,
+    };
+
     const res = await fetch(`${SERVICES.aiServiceUrl}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: method === "POST" ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;

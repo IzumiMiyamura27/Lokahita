@@ -69,24 +69,30 @@ export async function GET(req: Request) {
       deliveredUnits: delivered,
       volunteerHours: Math.round(hours * 10) / 10,
     },
-    needs: ngoNeeds.map((n) => ({
-      id: n.id,
-      title: n.title,
-      category: n.category,
-      urgency: n.urgency,
-      status: n.status,
-      quantityRequired: n.quantityRequired,
-      quantityFulfilled: n.quantityFulfilled,
-      unit: n.unit,
-      fulfillmentPct: pct(n.quantityFulfilled, n.quantityRequired),
-      locationCity: n.locationCity,
-      deadline: n.deadline,
-      proofDueAt: n.proofDueAt,
-      proofInvoicesUrl: n.proofInvoicesUrl,
-      proofPhotosUrl: n.proofPhotosUrl,
-      raisedInPaise: n.raisedInPaise,
-      createdAt: n.createdAt,
-    })),
+    needs: ngoNeeds.map((n) => {
+      const daysLeft = n.deadline ? Math.ceil((new Date(n.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : 14;
+      const unfulfilled = Math.max(0, n.quantityRequired - n.quantityFulfilled);
+      const isAtRisk = ["OPEN", "PARTIALLY_FULFILLED"].includes(n.status) && (daysLeft <= 4 || (unfulfilled > 100 && daysLeft <= 7));
+      return {
+        id: n.id,
+        title: n.title,
+        category: n.category,
+        urgency: n.urgency,
+        status: n.status,
+        quantityRequired: n.quantityRequired,
+        quantityFulfilled: n.quantityFulfilled,
+        unit: n.unit,
+        fulfillmentPct: pct(n.quantityFulfilled, n.quantityRequired),
+        locationCity: n.locationCity,
+        deadline: n.deadline,
+        proofDueAt: n.proofDueAt,
+        proofInvoicesUrl: n.proofInvoicesUrl,
+        proofPhotosUrl: n.proofPhotosUrl,
+        raisedInPaise: n.raisedInPaise,
+        createdAt: n.createdAt,
+        isAtRisk,
+      };
+    }),
     donations: ngoDonations.map(({ donation, needTitle }) => ({
       id: donation.id,
       needTitle,

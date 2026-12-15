@@ -2,6 +2,8 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { CITIES } from "@/lib/constants";
 import { createSession, hashPassword, jsonWithSession, publicUser } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { sanitizeStringArray, sanitizeText } from "@/lib/sanitize";
 import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,10 @@ function adminCodeIsValid(code: string | undefined): boolean {
 
 /** POST /api/auth/register — create account (or claim a passwordless demo account) + session. */
 export async function POST(req: Request) {
+  // Enforce sliding-window rate limit against bot registrations
+  const limited = enforceRateLimit(req, "auth_register");
+  if (limited) return limited;
+
   const body = (await req.json().catch(() => null)) as {
     name?: string;
     email?: string;
@@ -30,8 +36,8 @@ export async function POST(req: Request) {
     adminCode?: string;
   } | null;
 
-  const name = body?.name?.trim() ?? "";
-  const email = body?.email?.trim().toLowerCase() ?? "";
+  const name = sanitizeText(body?.name);
+  const email = sanitizeText(body?.email).toLowerCase();
   const password = body?.password ?? "";
   const role = body?.role && ROLES.includes(body.role) ? body.role : "DONOR";
 
@@ -42,8 +48,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "A valid operations access code is required for admin accounts" }, { status: 403 });
   }
 
-  const city = CITIES.find((c) => c.name === body?.city) ?? CITIES[0];
-  const skills = Array.isArray(body?.skills) ? body.skills.slice(0, 6) : [];
+  const selectedCity = sanitizeText(body?.city);
+  const city = CITIES.find((c) => c.name === selectedCity) ?? CITIES[0];
+  const skills = sanitizeStringArray(body?.skills).slice(0, 6);
   const { salt, hash } = hashPassword(password);
 
   const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
@@ -68,6 +75,25 @@ export async function POST(req: Request) {
         .values({ name, email, role, city: city.name, lat: city.lat, lng: city.lng, skills, passwordHash: hash, passwordSalt: salt })
         .returning()
     )[0];
+  }
+
+  // If registering as an NGO, ensure an NGO organization record is created for this account
+  if (role === "NGO") {
+    const { ngos } = await import("@/db/schema");
+    const existingNgo = await db.select().from(ngos).where(eq(ngos.userId, user.id)).limit(1);
+    if (!existingNgo[0]) {
+      await db.insert(ngos).values({
+        userId: user.id,
+        name,
+        registeredName: name,
+        mission: "Dedicated to social welfare and community empowerment.",
+        city: city.name,
+        lat: city.lat,
+        lng: city.lng,
+        isVerified: false,
+        badge: "NONE",
+      });
+    }
   }
 
   const { token, expiresAt } = await createSession(user);

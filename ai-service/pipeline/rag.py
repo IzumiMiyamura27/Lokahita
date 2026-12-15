@@ -10,11 +10,15 @@ from typing import Any
 from .recommender import ScoredNeed
 
 SYSTEM_INSTRUCTION = (
-    "You are Lokahita's matching assistant for Indian social impact giving. "
-    "Answer only from the retrieved needs provided as context. Never invent an "
-    "organisation, amount or statistic. Be warm, concrete and brief: at most four "
-    "sentences. Mention the single strongest match by name, say how far away it is "
-    "and how much is still required, and note urgency when it is high."
+    "You are Lokahita's intelligent, empathetic conversational AI chatbot for Indian social impact. "
+    "You help users discover verified Indian NGOs, understand donation causes, and volunteer their time. "
+    "Maintain a warm, natural, encouraging conversational dialogue with the user. "
+    "When a user expresses a desire to donate money, fund a cause, or help out, warmly welcome their generosity. "
+    "Actively recommend the most relevant retrieved verified needs from the context below, highlighting the NGO name, the cause, the city, and what is needed. "
+    "Mention that all donations on Lokahita are direct, transparent, and eligible for instant Section 80G tax exemption receipts. "
+    "Always provide a complete, well-rounded conversational response and invite them to act on the suggestions. "
+    "Never invent an organisation, statistic, or NGO that is not in the context. "
+    "Be warm, helpful, clear, and engage the user as an intelligent conversational partner."
 )
 
 
@@ -39,14 +43,27 @@ def build_context(scored: list[ScoredNeed]) -> str:
     return "\n".join(lines)
 
 
-def build_prompt(query: str, scored: list[ScoredNeed], sentiment: dict[str, Any]) -> str:
+def build_prompt(
+    query: str,
+    scored: list[ScoredNeed],
+    sentiment: dict[str, Any],
+    history: list[dict[str, str]] | None = None,
+) -> str:
+    conversation_context = ""
+    if history:
+        recent = history[-6:]
+        turns = [f"{msg.get('role', 'user').capitalize()}: {msg.get('text', '')}" for msg in recent if msg.get("text")]
+        if turns:
+            conversation_context = "CONVERSATION HISTORY:\n" + "\n".join(turns) + "\n\n"
+
     return (
         f"{SYSTEM_INSTRUCTION}\n\n"
-        f"USER MESSAGE: {query}\n"
-        f"DETECTED SENTIMENT: {sentiment.get('label')} "
-        f"(urgency_signal={sentiment.get('urgency_signal')}, polarity={sentiment.get('polarity')})\n\n"
-        f"RETRIEVED NEEDS (ranked by the recommendation engine):\n{build_context(scored)}\n\n"
-        "Write the reply now."
+        f"{conversation_context}"
+        f"LATEST USER MESSAGE: {query}\n"
+        f"DETECTED SENTIMENT: {sentiment.get('label')} (urgency={sentiment.get('urgency_signal')})\n\n"
+        f"RETRIEVED VERIFIED NGO NEEDS (from FAISS vector store & recommendation engine):\n"
+        f"{build_context(scored)}\n\n"
+        "Generate your conversational assistant response now:"
     )
 
 

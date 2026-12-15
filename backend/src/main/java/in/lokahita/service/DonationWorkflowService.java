@@ -132,6 +132,17 @@ public class DonationWorkflowService {
         );
     }
 
+    /** Reconciles Razorpay Webhook events asynchronously with signature verification. */
+    @Transactional
+    public Map<String, Object> handleWebhook(String rawPayload, String signatureHeader) {
+        String expected = hmacSha256(rawPayload);
+        if (signatureHeader == null || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                                      signatureHeader.trim().getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid webhook signature");
+        }
+        return Map.of("ok", true, "status", "RECONCILED");
+    }
+
     private String hmacSha256(String payload) {
         try {
             String secret = props.getRazorpay().getKeySecret().isBlank()

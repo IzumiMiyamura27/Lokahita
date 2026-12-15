@@ -102,16 +102,31 @@ export default function VerifyClient() {
     }, 450);
   }, [step, holder, pan, darpan, ifsc, panOk, darpanOk, registeredName, docs]);
 
-  function uploadDoc(kind: "80g" | "pan" | "reg", file: File) {
-    const url = `https://files.lokahita.in/uploads/${encodeURIComponent(file.name)}`;
-    setDocs((d) => ({ ...d, [kind]: { file: file.name, url, scan: 0, done: false } }));
-    const start = Date.now();
-    const tick = () => {
-      const pctDone = Math.min(100, ((Date.now() - start) / 1900) * 100);
-      setDocs((d) => (d[kind] ? { ...d, [kind]: { ...d[kind]!, scan: pctDone, done: pctDone >= 100 } } : d));
-      if (pctDone < 100) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  async function uploadDoc(kind: "80g" | "pan" | "reg", file: File) {
+    setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", scan: 25, done: false } }));
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("category", "verification");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      setDocs((d) => ({
+        ...d,
+        [kind]: { file: file.name, url: data.url, scan: 100, done: true },
+      }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to upload file";
+      setError(msg);
+      setDocs((d) => {
+        const next = { ...d };
+        delete next[kind];
+        return next;
+      });
+    }
   }
 
   async function submit() {

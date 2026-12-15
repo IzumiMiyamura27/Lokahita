@@ -163,6 +163,12 @@ public final class Controllers {
             auth.require(token);
             return donationWorkflow.verifyPayment(body.get("orderId"), body.get("paymentId"), body.get("signature"));
         }
+
+        @PostMapping("/webhooks/razorpay")
+        public Map<String, Object> webhook(@RequestHeader(value = "x-razorpay-signature", required = false) String signature,
+                @RequestBody String rawPayload) {
+            return donationWorkflow.handleWebhook(rawPayload, signature);
+        }
     }
 
     /* ------------------------ admin verification ---------------------- */
@@ -231,6 +237,11 @@ public final class Controllers {
         @PostMapping("/verify-document")
         public Map<String, Object> verifyDocument(@RequestBody Map<String, Object> body) {
             return ai.verifyDocument(body);
+        }
+
+        @PostMapping("/predict-fulfilment")
+        public Map<String, Object> predictFulfilment(@RequestBody Map<String, Object> body) {
+            return ai.predictFulfilment(body);
         }
 
         @PostMapping("/reindex")

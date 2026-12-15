@@ -1,2 +1,8 @@
 .neon
 node_modules/
+.next/
+.env
+.env.local
+tsconfig.tsbuildinfo
+**/__pycache__/
+*.pyc

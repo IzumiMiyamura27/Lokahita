@@ -10,8 +10,12 @@ import logging
 import os
 from typing import Any
 
-import psycopg2
-import psycopg2.extras
+try:
+    import psycopg2
+    import psycopg2.extras
+    _HAVE_PSYCOPG2 = True
+except ImportError:
+    _HAVE_PSYCOPG2 = False
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -42,6 +46,9 @@ QUERY = """
 
 def fetch_open_needs() -> list[dict[str, Any]]:
     """Load open needs with their NGO names. Never raises — callers degrade."""
+    if not _HAVE_PSYCOPG2:
+        LOGGER.info("psycopg2 not installed in current environment — direct db hydration skipped")
+        return []
     url = os.getenv("DATABASE_URL")
     if not url:
         LOGGER.warning("DATABASE_URL is not set — FAISS hydration skipped")

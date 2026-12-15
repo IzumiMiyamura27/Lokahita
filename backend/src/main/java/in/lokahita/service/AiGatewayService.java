@@ -53,6 +53,11 @@ public class AiGatewayService {
         return post("/ai/match-search", query);
     }
 
+    /** Predicts fulfilment probability and flags at-risk appeals via Random Forest. */
+    public Map<String, Object> predictFulfilment(Map<String, Object> need) {
+        return post("/ai/predict-fulfilment", need);
+    }
+
     /** Keeps the FAISS index in sync whenever a need is published. */
     public Map<String, Object> indexNeed(Map<String, Object> need) {
         return post("/ai/index", need);

@@ -47,12 +47,37 @@ export default function NgoUtilizationUploadModal({
     setBusy(true);
     setError("");
     try {
+      // 1. Upload genuine invoice files to persistent storage
+      const uploadedInvoices: string[] = [];
+      for (const invFile of invoices) {
+        const fd = new FormData();
+        fd.append("file", invFile);
+        fd.append("category", "proof");
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || `Failed to upload invoice ${invFile.name}`);
+        uploadedInvoices.push(d.url);
+      }
+
+      // 2. Upload genuine distribution photos to persistent storage
+      const uploadedPhotos: string[] = [];
+      for (const p of photos) {
+        const fd = new FormData();
+        fd.append("file", p.file);
+        fd.append("category", "proof");
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || `Failed to upload photo ${p.file.name}`);
+        uploadedPhotos.push(d.url);
+      }
+
+      // 3. Submit proof URLs to advance status to CLOSED_VERIFIED
       const res = await fetch(`/api/needs/${need.id}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          invoices: invoices.map((f) => URL.createObjectURL(f)),
-          photos: photos.map((p) => p.url),
+          invoices: uploadedInvoices,
+          photos: uploadedPhotos,
           geotag: geotag ? { lat: 19.1197, lng: 72.8464 } : null,
         }),
       });
@@ -83,7 +108,7 @@ export default function NgoUtilizationUploadModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.97 }}
             transition={{ type: "spring", damping: 26, stiffness: 320 }}
-            className="w-full max-w-lg overflow-hidden rounded-[1.6rem] bg-cream shadow-lift"
+            className="w-full max-w-lg overflow-hidden rounded-[1.6rem] border border-ink/10 dark:border-ink/20 bg-cream shadow-lift"
           >
             <div className="flex items-start justify-between bg-night px-6 pt-6 pb-5 text-foam">
               <div>

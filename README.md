@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 # Lokahita — AI-Powered Social Impact Platform
 
 Verified organisations, needs understood as data, contributions ranked by meaning,
@@ -9,12 +7,12 @@ and nothing marked complete without proof from the field.
 
 Four gaps break giving in India, and the platform is organised around closing them:
 
-| The problem | Our answer |
-| --- | --- |
-| Anyone can publish an appeal; donors cannot check who is real | Document, registry and bank-identity checks clear before an organisation may request money |
-| Needs are written as sentences; platforms demand rigid forms | One plain sentence is parsed into category, quantity, location, urgency and skills |
-| Visibility is bought, so the loudest campaign outranks the closest need | Ranking uses meaning, distance, urgency and skills — never paid reach |
-| The trail goes cold once a payment clears | A need cannot close without purchase invoices and geo-tagged distribution photographs |
+| The problem                                                             | Our answer                                                                                 |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Anyone can publish an appeal; donors cannot check who is real           | Document, registry and bank-identity checks clear before an organisation may request money |
+| Needs are written as sentences; platforms demand rigid forms            | One plain sentence is parsed into category, quantity, location, urgency and skills         |
+| Visibility is bought, so the loudest campaign outranks the closest need | Ranking uses meaning, distance, urgency and skills — never paid reach                      |
+| The trail goes cold once a payment clears                               | A need cannot close without purchase invoices and geo-tagged distribution photographs      |
 
 ## Architecture
 
@@ -38,18 +36,18 @@ User message
 
 ### `backend/` — Spring Boot core (Java 17, Hibernate/JPA, Maven)
 
-| Path | Responsibility |
-| --- | --- |
-| `pom.xml` | Maven build: Spring Boot 3.3, Spring Data JPA (Hibernate), PostgreSQL, JJWT, iText, WebFlux |
-| `domain/` | JPA entities: `UserAccount`, `Ngo`, `NgoVerification`, `Need`, `Donation` + lifecycle enums |
-| `repository/Repositories.java` | Spring Data JPA repositories (Hibernate-generated implementations) |
-| `service/WorkflowGuards.java` | Legal transitions for all four state machines |
-| `service/AuthService.java` | Registration (DONOR · NGO · ADMIN), PBKDF2 passwords, HS256 JWT issuing |
-| `service/NeedLifecycleService.java` | `DRAFT→OPEN`, fulfilment roll-up, `PROOF_PENDING`, `CLOSED_VERIFIED` |
-| `service/DonationWorkflowService.java` | Razorpay orders in paise, HMAC-SHA256 verification, 80G receipt numbering |
-| `service/NgoVerificationService.java` | Pre-screen intake and admin approve / reject / request-changes |
-| `service/AiGatewayService.java` | The Java → Python bridge to FastAPI |
-| `web/Controllers.java` | REST surface + cookie-based JWT sessions |
+| Path                                   | Responsibility                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pom.xml`                              | Maven build: Spring Boot 3.3, Spring Data JPA (Hibernate), PostgreSQL, JJWT, iText, WebFlux |
+| `domain/`                              | JPA entities: `UserAccount`, `Ngo`, `NgoVerification`, `Need`, `Donation` + lifecycle enums |
+| `repository/Repositories.java`         | Spring Data JPA repositories (Hibernate-generated implementations)                          |
+| `service/WorkflowGuards.java`          | Legal transitions for all four state machines                                               |
+| `service/AuthService.java`             | Registration (DONOR · NGO · ADMIN), PBKDF2 passwords, HS256 JWT issuing                     |
+| `service/NeedLifecycleService.java`    | `DRAFT→OPEN`, fulfilment roll-up, `PROOF_PENDING`, `CLOSED_VERIFIED`                        |
+| `service/DonationWorkflowService.java` | Razorpay orders in paise, HMAC-SHA256 verification, 80G receipt numbering                   |
+| `service/NgoVerificationService.java`  | Pre-screen intake and admin approve / reject / request-changes                              |
+| `service/AiGatewayService.java`        | The Java → Python bridge to FastAPI                                                         |
+| `web/Controllers.java`                 | REST surface + cookie-based JWT sessions                                                    |
 
 Hibernate runs with `ddl-auto: validate` — migrations own the schema.
 
@@ -79,17 +77,17 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app_db \
 
 ### Pipeline modules
 
-| Module | Stage |
-| --- | --- |
-| `pipeline/nlp.py` | Intent, quantity, place, deadline, skills |
-| `pipeline/sentiment.py` | Polarity, urgency signal, crisis detection |
-| `pipeline/embeddings.py` | SentenceTransformer `all-MiniLM-L6-v2` (384-dim), hashed fallback |
-| `pipeline/faiss_store.py` | FAISS `IndexFlatIP` + explicit cosine similarity |
-| `pipeline/recommender.py` | `0.5·cosine + 0.2·1/(1+km) + 0.2·urgency + 0.1·skill` |
-| `pipeline/rag.py` | Grounded prompt construction from retrieved needs |
-| `pipeline/gemini.py` | Gemini LLM reply generation |
-| `pipeline/verification.py` | PAN/Darpan/IFSC regex, fuzzy bank-name match, OCR check |
-| `main.py` | `/ai/match-search`, `/ai/extract`, `/ai/verify-document`, `/ai/index` |
+| Module                     | Stage                                                                 |
+| -------------------------- | --------------------------------------------------------------------- |
+| `pipeline/nlp.py`          | Intent, quantity, place, deadline, skills                             |
+| `pipeline/sentiment.py`    | Polarity, urgency signal, crisis detection                            |
+| `pipeline/embeddings.py`   | SentenceTransformer `all-MiniLM-L6-v2` (384-dim), hashed fallback     |
+| `pipeline/faiss_store.py`  | FAISS `IndexFlatIP` + explicit cosine similarity                      |
+| `pipeline/recommender.py`  | `0.5·cosine + 0.2·1/(1+km) + 0.2·urgency + 0.1·skill`                 |
+| `pipeline/rag.py`          | Grounded prompt construction from retrieved needs                     |
+| `pipeline/gemini.py`       | Gemini LLM reply generation                                           |
+| `pipeline/verification.py` | PAN/Darpan/IFSC regex, fuzzy bank-name match, OCR check               |
+| `main.py`                  | `/ai/match-search`, `/ai/extract`, `/ai/verify-document`, `/ai/index` |
 
 ### Frontend (`src/`)
 
@@ -125,13 +123,12 @@ npm run build && npm start
 
 ## Environment
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` / `SPRING_DATASOURCE_*` | PostgreSQL connection |
-| `SESSION_JWT_SECRET` | HS256 signing key shared by the Node and Java tiers |
-| `ADMIN_ACCESS_CODE` | Required to register an operations account |
-| `BACKEND_URL` | Spring Boot base URL (enables proxy mode) |
-| `AI_SERVICE_URL` | FastAPI base URL (enables the Python pipeline) |
-| `GEMINI_API_KEY` | Gemini reply generation |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Live payment orders and signatures |
->>>>>>> 2be34a5 (Initial project upload)
+| Variable                                  | Purpose                                             |
+| ----------------------------------------- | --------------------------------------------------- |
+| `DATABASE_URL` / `SPRING_DATASOURCE_*`    | PostgreSQL connection                               |
+| `SESSION_JWT_SECRET`                      | HS256 signing key shared by the Node and Java tiers |
+| `ADMIN_ACCESS_CODE`                       | Required to register an operations account          |
+| `BACKEND_URL`                             | Spring Boot base URL (enables proxy mode)           |
+| `AI_SERVICE_URL`                          | FastAPI base URL (enables the Python pipeline)      |
+| `GEMINI_API_KEY`                          | Gemini reply generation                             |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Live payment orders and signatures                  |

@@ -15,15 +15,12 @@ export const metadata: Metadata = {
 };
 
 export default async function NgoDirectoryPage() {
-  const rows = await db
-    .select({
-      ngo: ngos,
-      openNeeds: sql<number>`count(${needs.id})::int`,
-    })
+  const ngoList = await db
+    .select()
     .from(ngos)
-    .leftJoin(needs, eq(needs.ngoId, ngos.id))
-    .groupBy(ngos.id)
     .orderBy(desc(ngos.isVerified), ngos.name);
+
+  const rows = ngoList.map((ngo) => ({ ngo }));
 
   const openByNgo = await db
     .select({ ngoId: needs.ngoId, c: sql<number>`count(*)::int` })

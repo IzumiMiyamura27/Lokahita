@@ -1,18 +1,21 @@
 import { db } from "@/db";
 import { auditLogs, needs, ngos } from "@/db/schema";
 import { CITIES, DEFAULT_LOCATION, type NeedCategory, type Urgency } from "@/lib/constants";
+import { getSessionUser } from "@/lib/auth";
 import { ensureAdmin } from "@/lib/demo";
 import { primaryNgo } from "@/lib/demo";
 import { embed, needEmbeddingText } from "@/lib/embeddings";
 import { pct } from "@/lib/format";
 import { haversineKm } from "@/lib/matching";
+import { buildPaginatedEnvelope, keysetCondition, parsePaginationParams } from "@/lib/pagination";
 import { callAiService, remoteAiEnabled } from "@/lib/pipeline";
+import { sanitizeStringArray, sanitizeText } from "@/lib/sanitize";
 import { assertFundsAllowed, WorkflowError } from "@/lib/workflow";
 import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/needs — explorer feed with geo + fulfillment maths. */
+/** GET /api/needs — explorer feed with keyset pagination & geo + fulfillment maths. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const category = url.searchParams.get("category") as NeedCategory | null;
@@ -22,46 +25,61 @@ export async function GET(req: Request) {
   const lat = Number(url.searchParams.get("lat")) || DEFAULT_LOCATION.lat;
   const lng = Number(url.searchParams.get("lng")) || DEFAULT_LOCATION.lng;
 
+  const { limit, cursor } = parsePaginationParams(url, 12, 50);
+
   const conditions: SQL[] = [];
   if (!includeAll) conditions.push(inArray(needs.status, ["OPEN", "PARTIALLY_FULFILLED"]));
   if (category) conditions.push(eq(needs.category, category));
   if (urgency) conditions.push(eq(needs.urgency, urgency));
   if (ngoId) conditions.push(eq(needs.ngoId, ngoId));
 
+  const cursorSql = keysetCondition(needs.createdAt, needs.id, cursor);
+  if (cursorSql) conditions.push(cursorSql);
+
   const rows = await db
     .select({ need: needs, ngo: ngos })
     .from(needs)
     .innerJoin(ngos, eq(needs.ngoId, ngos.id))
     .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(needs.createdAt));
+    .orderBy(desc(needs.createdAt), desc(needs.id))
+    .limit(limit + 1);
+
+  const formatted = rows.map(({ need, ngo }) => ({
+    id: need.id,
+    title: need.title,
+    rawText: need.rawText,
+    category: need.category,
+    urgency: need.urgency,
+    status: need.status,
+    quantityRequired: need.quantityRequired,
+    quantityFulfilled: need.quantityFulfilled,
+    unit: need.unit,
+    fulfillmentPct: pct(need.quantityFulfilled, need.quantityRequired),
+    locationCity: need.locationCity,
+    distanceKm: Math.round(haversineKm(lat, lng, need.lat, need.lng) * 10) / 10,
+    deadline: need.deadline,
+    proofDueAt: need.proofDueAt,
+    requiredSkills: need.requiredSkills ?? [],
+    raisedInPaise: need.raisedInPaise,
+    createdAt: need.createdAt,
+    ngo: {
+      id: ngo.id,
+      name: ngo.name,
+      city: ngo.city,
+      isVerified: ngo.isVerified,
+      badge: ngo.badge,
+    },
+  }));
+
+  const envelope = buildPaginatedEnvelope(formatted, limit);
 
   return Response.json({
-    needs: rows.map(({ need, ngo }) => ({
-      id: need.id,
-      title: need.title,
-      rawText: need.rawText,
-      category: need.category,
-      urgency: need.urgency,
-      status: need.status,
-      quantityRequired: need.quantityRequired,
-      quantityFulfilled: need.quantityFulfilled,
-      unit: need.unit,
-      fulfillmentPct: pct(need.quantityFulfilled, need.quantityRequired),
-      locationCity: need.locationCity,
-      distanceKm: Math.round(haversineKm(lat, lng, need.lat, need.lng) * 10) / 10,
-      deadline: need.deadline,
-      proofDueAt: need.proofDueAt,
-      requiredSkills: need.requiredSkills ?? [],
-      raisedInPaise: need.raisedInPaise,
-      createdAt: need.createdAt,
-      ngo: {
-        id: ngo.id,
-        name: ngo.name,
-        city: ngo.city,
-        isVerified: ngo.isVerified,
-        badge: ngo.badge,
-      },
-    })),
+    needs: envelope.items,
+    pagination: {
+      nextCursor: envelope.nextCursor,
+      hasMore: envelope.hasMore,
+      limit: envelope.limit,
+    },
   });
 }
 
@@ -84,33 +102,60 @@ export async function POST(req: Request) {
     latitude?: number;
     longitude?: number;
     aiExtraction?: Record<string, unknown>;
+    upiId?: string;
+    upiQrUrl?: string;
   } | null;
 
-  if (!body?.rawText || !body.category || !body.quantity || !body.title) {
+  const rawText = sanitizeText(body?.rawText);
+  const title = sanitizeText(body?.title);
+  const category = body?.category;
+  const quantity = Number(body?.quantity);
+
+  if (!rawText || !category || !quantity || !title) {
     return Response.json({ error: "title, rawText, category and quantity are required" }, { status: 422 });
   }
 
   try {
-    const ngo = await primaryNgo(body.ngoId ?? null);
-    if (!ngo) return Response.json({ error: "No NGO found" }, { status: 404 });
+    const sessionUser = await getSessionUser();
+    const ngo = await primaryNgo(body?.ngoId ?? null, sessionUser);
+    if (!ngo) return Response.json({ error: "No NGO found for this account" }, { status: 404 });
 
-    // Workflow guard (Module 3.1)
-    assertFundsAllowed(ngo.isVerified, body.category);
+    // Workflow guard: unverified NGOs CANNOT raise monetary funds
+    if (category === "FUNDS" && !ngo.isVerified) {
+      return Response.json(
+        { error: "Only verified NGOs can raise monetary (FUNDS) campaigns. Please complete verification at /ngo/verify before raising funds." },
+        { status: 403 }
+      );
+    }
+    assertFundsAllowed(ngo.isVerified, category);
 
-    const city = CITIES.find((c) => c.name === (body.locationCity ?? ngo.city)) ?? CITIES[0];
-    const lat = typeof body.latitude === "number" ? body.latitude : city.lat;
-    const lng = typeof body.longitude === "number" ? body.longitude : city.lng;
-    const deadlineDays = Math.min(120, Math.max(1, body.deadlineDays ?? 14));
+    // If custom UPI ID or QR code was uploaded for this NGO, save it
+    if (body?.upiId || body?.upiQrUrl) {
+      await db
+        .update(ngos)
+        .set({
+          upiId: sanitizeText(body?.upiId) || ngo.upiId,
+          upiQrUrl: sanitizeText(body?.upiQrUrl) || ngo.upiQrUrl,
+        })
+        .where(eq(ngos.id, ngo.id));
+    }
+
+    const city = CITIES.find((c) => c.name === (sanitizeText(body?.locationCity) || ngo.city)) ?? CITIES[0];
+    const lat = typeof body?.latitude === "number" ? body.latitude : city.lat;
+    const lng = typeof body?.longitude === "number" ? body.longitude : city.lng;
+    const deadlineDays = Math.min(120, Math.max(1, body?.deadlineDays ?? 14));
     const deadline = new Date(Date.now() + deadlineDays * 86_400_000);
+    const unit = sanitizeText(body?.unit) || "unit";
+    const requiredSkills = sanitizeStringArray(body?.requiredSkills);
 
     const vector = embed(
       needEmbeddingText({
-        title: body.title,
-        rawText: body.rawText,
-        category: body.category,
+        title,
+        rawText,
+        category,
         locationCity: city.name,
-        unit: body.unit ?? "unit",
-        requiredSkills: body.requiredSkills ?? [],
+        unit,
+        requiredSkills,
       }),
     );
 
@@ -118,19 +163,19 @@ export async function POST(req: Request) {
       .insert(needs)
       .values({
         ngoId: ngo.id,
-        title: body.title,
-        rawText: body.rawText,
-        category: body.category,
-        urgency: body.urgency ?? "MEDIUM",
-        quantityRequired: Math.round(body.quantity),
-        unit: body.unit ?? "unit",
+        title,
+        rawText,
+        category,
+        urgency: body?.urgency ?? "MEDIUM",
+        quantityRequired: Math.round(quantity),
+        unit,
         locationCity: city.name,
         lat,
         lng,
         deadline,
-        requiredSkills: body.requiredSkills ?? [],
+        requiredSkills,
         status: "OPEN", // DRAFT → OPEN on publish
-        aiExtraction: body.aiExtraction ?? null,
+        aiExtraction: body?.aiExtraction ?? null,
         embedding: vector,
       })
       .returning();
@@ -144,9 +189,9 @@ export async function POST(req: Request) {
       meta: { collection: "ngo_needs", dim: 384, category: need.category, faissPushed: remoteAiEnabled() },
     });
 
-    // Keep the Python FAISS index hot — best effort, non-blocking.
+    // Keep the Python FAISS index hot via non-blocking background queue
     if (remoteAiEnabled()) {
-      void callAiService("/ai/index", {
+      void callAiService("/ai/index?async=true", {
         id: need.id,
         title: need.title,
         rawText: need.rawText,

@@ -103,7 +103,7 @@ export default function VolunteerModal({
                   Volunteer matches are personal — the NGO needs to know who is coming.
                 </p>
                 <div className="mt-4 grid gap-2">
-                  <Link href={`/login?next=/needs/${need.id}`} className="flex items-center justify-center gap-2 rounded-full bg-night py-3 text-[0.8rem] font-semibold text-cream hover:bg-saffron">
+                  <Link href={`/login?next=/needs/${need.id}`} className="flex items-center justify-center gap-2 rounded-full bg-night py-3 text-[0.8rem] font-semibold text-foam hover:bg-saffron">
                     <LogIn className="h-4 w-4" /> Sign in
                   </Link>
                   <Link href={`/register?next=/needs/${need.id}`} className="flex items-center justify-center gap-2 rounded-full border border-ink/15 py-3 text-[0.8rem] font-semibold hover:border-ink/35">

@@ -115,9 +115,14 @@ export const ngos = pgTable(
     lng: real("lng").notNull().default(72.8777),
     isVerified: boolean("is_verified").notNull().default(false),
     badge: badgeTierEnum("badge").notNull().default("NONE"),
+    upiId: varchar("upi_id", { length: 120 }).default("ashakiran@sbi"),
+    upiQrUrl: text("upi_qr_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("ngos_verified_idx").on(t.isVerified)],
+  (t) => [
+    index("ngos_verified_idx").on(t.isVerified),
+    index("ngos_created_id_idx").on(t.createdAt, t.id),
+  ],
 );
 
 /* ------------------------------------------------------------------ */
@@ -191,6 +196,9 @@ export const needs = pgTable(
   (t) => [
     index("needs_status_idx").on(t.status),
     index("needs_category_idx").on(t.category),
+    index("needs_status_created_idx").on(t.status, t.createdAt),
+    index("needs_category_urgency_idx").on(t.category, t.urgency),
+    index("needs_created_id_idx").on(t.createdAt, t.id),
     check("needs_qty_chk", sql`${t.quantityFulfilled} >= 0 AND ${t.quantityFulfilled} <= ${t.quantityRequired}`),
   ],
 );
@@ -215,6 +223,13 @@ export const donations = pgTable(
     amountInPaise: integer("amount_in_paise").notNull(),
     units: integer("units").notNull().default(0),
     status: donationStatusEnum("status").notNull().default("INITIATED"),
+    paymentMethod: varchar("payment_method", { length: 30 }).notNull().default("GATEWAY"),
+    utrNumber: varchar("utr_number", { length: 32 }).unique(),
+    screenshotUrl: text("screenshot_url"),
+    ocrExtractedUtr: varchar("ocr_extracted_utr", { length: 32 }),
+    ocrExtractedAmount: integer("ocr_extracted_amount"),
+    ocrConfidence: real("ocr_confidence"),
+    verificationNote: text("verification_note"),
     razorpayOrderId: varchar("razorpay_order_id", { length: 60 }),
     razorpayPaymentId: varchar("razorpay_payment_id", { length: 60 }),
     razorpaySignature: text("razorpay_signature"),
@@ -228,6 +243,9 @@ export const donations = pgTable(
   (t) => [
     index("donations_status_idx").on(t.status),
     index("donations_need_idx").on(t.needId),
+    index("donations_status_created_idx").on(t.status, t.createdAt),
+    index("donations_order_id_idx").on(t.razorpayOrderId),
+    index("donations_utr_idx").on(t.utrNumber),
     check("donations_amount_chk", sql`${t.amountInPaise} > 0`),
   ],
 );
@@ -265,15 +283,19 @@ export const volunteerMatches = pgTable(
 /* Audit trail                                                         */
 /* ------------------------------------------------------------------ */
 
-export const auditLogs = pgTable("audit_logs", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  actorId: uuid("actor_id"),
-  action: varchar("action", { length: 80 }).notNull(),
-  entityType: varchar("entity_type", { length: 60 }).notNull(),
-  entityId: uuid("entity_id"),
-  meta: jsonb("meta").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    actorId: uuid("actor_id"),
+    action: varchar("action", { length: 80 }).notNull(),
+    entityType: varchar("entity_type", { length: 60 }).notNull(),
+    entityId: uuid("entity_id"),
+    meta: jsonb("meta").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_logs_created_idx").on(t.createdAt)],
+);
 
 /* Inferred types */
 export type User = typeof users.$inferSelect;

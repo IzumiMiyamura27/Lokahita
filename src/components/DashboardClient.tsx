@@ -53,6 +53,7 @@ interface DashboardData {
     proofInvoicesUrl: string[];
     proofPhotosUrl: string[];
     raisedInPaise: number;
+    isAtRisk?: boolean;
   }>;
   donations: Array<{
     id: string;
@@ -195,19 +196,55 @@ export default function DashboardClient() {
                 <MapPin className="h-3.5 w-3.5 text-saffron" /> {ngo.city} · {ngo.mission}
               </p>
             </div>
-            <Link
-              href="/ngo/post-need"
-              className="flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift"
-            >
-              <Plus className="h-4 w-4" /> Post a need
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {!ngo.isVerified && (
+                <Link
+                  href="/ngo/verify"
+                  className="flex items-center gap-2 rounded-full border border-terra/40 bg-terra/10 px-5 py-3 text-[0.82rem] font-bold text-terra transition-all hover:bg-terra hover:text-foam shadow-sm"
+                >
+                  <ShieldCheck className="h-4 w-4" /> Complete Verification
+                </Link>
+              )}
+              <Link
+                href="/ngo/post-need"
+                className="flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift"
+              >
+                <Plus className="h-4 w-4" /> Post a need
+              </Link>
+            </div>
           </div>
+
+          {!ngo.isVerified && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-terra/30 bg-terra/10 p-5 shadow-card"
+            >
+              <div className="flex items-center gap-3">
+                <div className="grid h-12 w-12 place-items-center rounded-xl bg-terra text-foam">
+                  <ShieldAlert className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-ink">Action Required: Complete NGO Verification</h3>
+                  <p className="text-xs text-ink/70">
+                    Upload your 80G certificate, PAN, and Bank proof to unlock monetary (FUNDS) campaigns, Direct UPI QR donations, and instant 80G tax receipt issuance.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/ngo/verify"
+                className="flex items-center gap-2 rounded-full bg-terra px-6 py-2.5 text-xs font-bold text-foam hover:bg-terra/90 shadow-sm"
+              >
+                <ShieldCheck className="h-4 w-4" /> {verification ? "Check / Update Verification" : "Start Verification Now"}
+              </Link>
+            </motion.div>
+          )}
 
           {verification && verification.status !== "VERIFIED" && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-6 flex items-start gap-3 rounded-2xl border border-marigold/40 bg-marigold/10 px-5 py-4 text-[0.83rem] text-ink/75"
+              className="mt-4 flex items-start gap-3 rounded-2xl border border-marigold/40 bg-marigold/10 px-5 py-4 text-[0.83rem] text-ink/75"
             >
               <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-saffron" />
               <p>
@@ -288,6 +325,11 @@ export default function DashboardClient() {
                       <div className="flex items-center gap-2">
                         <UrgencyBadge urgency={n.urgency} />
                         <StatusPill status={n.status} />
+                        {n.isAtRisk && (
+                          <span className="rounded-full bg-terra/12 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-terra uppercase">
+                            At-Risk (ML)
+                          </span>
+                        )}
                       </div>
                       <span className="text-[0.7rem] text-ink/45">{n.locationCity} · due {formatDate(n.deadline)}</span>
                     </div>

@@ -1,7 +1,9 @@
 import { db } from "@/db";
 import { auditLogs, donations, needs, ngos } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { createRazorpayOrder } from "@/lib/razorpay";
+import { sanitizePan, sanitizeText } from "@/lib/sanitize";
 import { WorkflowError } from "@/lib/workflow";
 import { eq } from "drizzle-orm";
 
@@ -21,6 +23,10 @@ const UNIT_COST_INR: Record<string, number> = {
  * Initializes a Razorpay order (in paise) and an INITIATED donation record.
  */
 export async function POST(req: Request) {
+  // Enforce sliding-window rate limit against carding and order flooding
+  const limited = enforceRateLimit(req, "donation_create");
+  if (limited) return limited;
+
   const body = (await req.json().catch(() => null)) as {
     needId?: string;
     amountRupees?: number;
@@ -34,8 +40,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "Please sign in to donate", authRequired: true }, { status: 401 });
   }
 
+  const needId = sanitizeText(body?.needId);
   const amountRupees = Math.floor(body?.amountRupees ?? 0);
-  if (!body?.needId || amountRupees < 1) {
+  if (!needId || amountRupees < 1) {
     return Response.json({ error: "needId and an amount of at least ₹1 are required" }, { status: 422 });
   }
 
@@ -44,7 +51,7 @@ export async function POST(req: Request) {
       .select({ need: needs, ngo: ngos })
       .from(needs)
       .innerJoin(ngos, eq(needs.ngoId, ngos.id))
-      .where(eq(needs.id, body.needId))
+      .where(eq(needs.id, needId))
       .limit(1);
 
     const row = rows[0];
@@ -57,7 +64,7 @@ export async function POST(req: Request) {
     let units: number;
     if (row.need.category === "FUNDS" || row.need.unit === "rupee") {
       units = amountRupees; // for monetary needs the unit IS a rupee
-    } else if (body.units && body.units > 0) {
+    } else if (body?.units && body.units > 0) {
       units = Math.min(Math.floor(body.units), Math.max(1, remaining));
     } else {
       const cost = UNIT_COST_INR[row.need.category] || 100;
@@ -66,6 +73,8 @@ export async function POST(req: Request) {
 
     const donor = sessionUser;
     const amountInPaise = amountRupees * 100;
+    const sanitizedDonorName = sanitizeText(body?.donorName) || donor.name;
+    const sanitizedDonorPan = sanitizePan(body?.donorPan);
 
     const order = await createRazorpayOrder(amountInPaise, `lk_${Date.now()}`);
 
@@ -79,8 +88,8 @@ export async function POST(req: Request) {
         units,
         status: "INITIATED",
         razorpayOrderId: order.orderId,
-        donorName: body.donorName?.trim() || donor.name,
-        donorPan: body.donorPan?.trim().toUpperCase() || null,
+        donorName: sanitizedDonorName,
+        donorPan: sanitizedDonorPan,
       })
       .returning();
 

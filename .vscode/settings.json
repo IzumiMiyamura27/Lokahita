@@ -1,0 +1,10 @@
+{
+  "python.analysis.extraPaths": [
+    "./ai-service",
+    "."
+  ],
+  "python.autoComplete.extraPaths": [
+    "./ai-service",
+    "."
+  ]
+}

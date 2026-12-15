@@ -62,23 +62,76 @@
 /* ------------------------------------------------------------------ */
 .dark {
   color-scheme: dark;
-  --color-paper: #0e1713;
-  --color-cream: #17241c;
-  --color-parch: #111c15;
-  --color-ink: #ece4d2;
-  --color-ink-2: #f4eee0;
-  --color-night: #070d0a;
-  --color-night-2: #0d1712;
-  --color-mist: #2c3b31;
-  --color-sage: #5f7a66;
-  --color-dusk: #93a698;
-  --color-leaf: #57a67e;
-  --color-leaf-2: #74bd93;
-  --color-saffron: #d9943e;
-  --color-terra: #d4704f;
+  --color-paper: #0b130f;
+  --color-cream: #14221a;
+  --color-parch: #192a20;
+  --color-ink: #f0ece1;
+  --color-ink-2: #faf7f2;
+  --color-night: #1f3328;
+  --color-night-2: #274032;
+  --color-mist: #2d4134;
+  --color-sage: #75977f;
+  --color-dusk: #a8bcae;
+  --color-leaf: #52b788;
+  --color-leaf-2: #74c69d;
+  --color-saffron: #e89b3f;
+  --color-marigold: #f3b145;
+  --color-marigold-2: #f7c36a;
+  --color-terra: #e26d4b;
+  --color-foam: #fbf8f0;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
-  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.4), 0 24px 48px -16px rgba(0, 0, 0, 0.65);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.5), 0 24px 48px -16px rgba(0, 0, 0, 0.75);
+}
+
+/* Dark mode accessibility & contrast boost across all dashboards */
+.dark [class*="border-ink/"] {
+  border-color: rgba(240, 236, 225, 0.16);
+}
+
+.dark [class*="border-ink/8"],
+.dark [class*="border-ink/10"],
+.dark [class*="border-ink/12"],
+.dark [class*="border-ink/15"] {
+  border-color: rgba(240, 236, 225, 0.18);
+}
+
+.dark .text-ink\/35,
+.dark .text-ink\/40,
+.dark .text-ink\/45 {
+  color: rgba(240, 236, 225, 0.68);
+}
+
+.dark .text-ink\/50,
+.dark .text-ink\/55 {
+  color: rgba(240, 236, 225, 0.78);
+}
+
+.dark .text-ink\/60,
+.dark .text-ink\/70 {
+  color: rgba(240, 236, 225, 0.88);
+}
+
+/* Elevated buttons & active badges in dark mode */
+.dark .bg-night {
+  background-color: var(--color-night);
+  border: 1px solid rgba(240, 236, 225, 0.18);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .bg-night:hover {
+  background-color: var(--color-night-2);
+}
+
+/* Dropdown option rendering */
+select option {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.dark select option {
+  background-color: #14221a;
+  color: #f0ece1;
 }
 
 html {

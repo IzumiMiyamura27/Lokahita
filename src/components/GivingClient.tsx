@@ -50,12 +50,18 @@ export default function GivingClient() {
     setError("");
     try {
       const res = await fetch("/api/donor/summary");
-      const payload = await res.json();
       if (res.status === 401) {
         setUnauthenticated(true);
         return;
       }
-      if (!res.ok) throw new Error(payload.error ?? "Could not load your giving ledger");
+      const text = await res.text();
+      let payload: any = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        throw new Error("Could not load your giving ledger (server returned invalid response)");
+      }
+      if (!res.ok) throw new Error(payload?.error ?? "Could not load your giving ledger");
       setData(payload);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load your giving ledger");
@@ -89,7 +95,7 @@ export default function GivingClient() {
               Receipts, totals and 80G certificates belong to your account alone.
             </p>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href="/login?next=/giving" className="rounded-full bg-night px-7 py-3.5 text-sm font-semibold text-cream hover:bg-saffron">
+              <Link href="/login?next=/giving" className="rounded-full bg-night px-7 py-3.5 text-sm font-semibold text-foam hover:bg-saffron">
                 Sign in
               </Link>
               <Link href="/register?next=/giving" className="rounded-full border border-ink/15 px-7 py-3.5 text-sm font-semibold hover:border-ink/35">
@@ -105,7 +111,7 @@ export default function GivingClient() {
         <div>
           <p className="font-display text-2xl text-terra">Your giving ledger could not be loaded.</p>
           <p className="mt-2 text-sm text-ink/55">{error || "Please try again."}</p>
-          <button type="button" onClick={load} className="mt-5 rounded-full bg-night px-6 py-3 text-sm font-semibold text-cream hover:bg-saffron">Try again</button>
+          <button type="button" onClick={load} className="mt-5 rounded-full bg-night px-6 py-3 text-sm font-semibold text-foam hover:bg-saffron">Try again</button>
         </div>
       </section>
     );

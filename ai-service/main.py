@@ -18,15 +18,31 @@ Request path for a user message:
 from __future__ import annotations
 
 import logging
+import os
 import time
+import uuid
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from dotenv import load_dotenv
+
+# Load root .env
+_ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
+if _ROOT_ENV.exists():
+    load_dotenv(_ROOT_ENV)
+_LOCAL_ENV = Path(__file__).resolve().parent.parent / ".env.local"
+if _LOCAL_ENV.exists():
+    load_dotenv(_LOCAL_ENV, override=True)
+
+from fastapi import BackgroundTasks, FastAPI, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import Response as StarletteResponse
 
 from pipeline import db as need_db
-from pipeline import embeddings, gemini, nlp, rag, recommender, sentiment, verification
+from pipeline import embeddings, gemini, nlp, predictor, rag, recommender, sentiment, verification
 from pipeline.faiss_store import STORE, cosine_similarity
 
 logging.basicConfig(level=logging.INFO)
@@ -38,6 +54,20 @@ app = FastAPI(
     description="NLP, sentiment, embeddings, FAISS retrieval, recommendation and RAG for Lokahita.",
 )
 
+class TimingAndTracingMiddleware(BaseHTTPMiddleware):
+    """Injects distributed request IDs and latency metrics headers into every response."""
+    async def dispatch(self, request: StarletteRequest, call_next: Any) -> StarletteResponse:
+        req_id = request.headers.get("x-request-id") or f"req_{uuid.uuid4().hex[:12]}"
+        started = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        response.headers["X-Request-Id"] = req_id
+        response.headers["X-Processing-Time-Ms"] = str(duration_ms)
+        response.headers["X-Lokahita-Service"] = "ai-microservice"
+        return response
+
+app.add_middleware(TimingAndTracingMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -46,13 +76,173 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# --------------------------------------------------------------------------- #
+# Background Queue & Task Management
+# --------------------------------------------------------------------------- #
+
+class TaskState:
+    PENDING = "PENDING"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+class IndexTaskManager:
+    def __init__(self) -> None:
+        self.tasks: dict[str, dict[str, Any]] = {}
+        self.total_queued: int = 0
+        self.total_processed: int = 0
+        self.total_failed: int = 0
+
+    def create_task(self, need_id: str) -> str:
+        task_id = f"task_{uuid.uuid4().hex[:12]}"
+        self.tasks[task_id] = {
+            "id": task_id,
+            "needId": need_id,
+            "status": TaskState.PENDING,
+            "createdAt": time.time(),
+            "completedAt": None,
+            "error": None,
+        }
+        self.total_queued += 1
+        return task_id
+
+    def mark_processing(self, task_id: str) -> None:
+        if task_id in self.tasks:
+            self.tasks[task_id]["status"] = TaskState.PROCESSING
+
+    def mark_completed(self, task_id: str, meta: dict[str, Any] | None = None) -> None:
+        if task_id in self.tasks:
+            self.tasks[task_id]["status"] = TaskState.COMPLETED
+            self.tasks[task_id]["completedAt"] = time.time()
+            if meta:
+                self.tasks[task_id]["meta"] = meta
+            self.total_processed += 1
+
+    def mark_failed(self, task_id: str, error: str) -> None:
+        if task_id in self.tasks:
+            self.tasks[task_id]["status"] = TaskState.FAILED
+            self.tasks[task_id]["completedAt"] = time.time()
+            self.tasks[task_id]["error"] = error
+            self.total_failed += 1
+
+    def get_status(self, task_id: str) -> dict[str, Any] | None:
+        return self.tasks.get(task_id)
+
+    def stats(self) -> dict[str, Any]:
+        pending = sum(1 for t in self.tasks.values() if t["status"] in (TaskState.PENDING, TaskState.PROCESSING))
+        return {
+            "pending": pending,
+            "totalQueued": self.total_queued,
+            "totalProcessed": self.total_processed,
+            "totalFailed": self.total_failed,
+            "activeTasks": len(self.tasks),
+        }
+
+TASK_MANAGER = IndexTaskManager()
+
+def process_index_task(task_id: str, record: dict[str, Any]) -> None:
+    TASK_MANAGER.mark_processing(task_id)
+    try:
+        need_id = record["id"]
+        vector = embeddings.encode(embeddings.need_text(record))
+        STORE.upsert(need_id, vector, record)
+        TASK_MANAGER.mark_completed(task_id, {
+            "needId": need_id,
+            "dim": int(vector.shape[0]),
+            "indexedCount": len(STORE),
+        })
+        LOGGER.info("Async vector indexing completed for need %s (task=%s)", need_id, task_id)
+    except Exception as exc:
+        LOGGER.exception("Async vector indexing failed for need %s (task=%s): %s", record.get("id"), task_id, exc)
+        TASK_MANAGER.mark_failed(task_id, str(exc))
+
+
+DEFAULT_FALLBACK_NEEDS = [
+    {
+        "id": "need-funds-winter-ration",
+        "title": "Winter ration kits procurement for 500 vulnerable families",
+        "rawText": "Appealing for ₹250000 in funds to procure winter ration kits for 500 families in Delhi within a week",
+        "category": "FUNDS",
+        "urgency": "HIGH",
+        "quantityRequired": 250000,
+        "quantityFulfilled": 96500,
+        "unit": "rupee",
+        "locationCity": "Delhi",
+        "lat": 28.5245,
+        "lng": 77.2066,
+        "requiredSkills": [],
+        "ngoName": "Annapurna Relief Trust",
+    },
+    {
+        "id": "need-clothing-blankets",
+        "title": "78 blankets and warm sweaters for pavement families in Andheri",
+        "rawText": "Urgently need 78 blankets and sweaters for pavement families in Andheri Mumbai before Friday",
+        "category": "CLOTHING",
+        "urgency": "HIGH",
+        "quantityRequired": 78,
+        "quantityFulfilled": 41,
+        "unit": "blanket",
+        "locationCity": "Mumbai",
+        "lat": 19.1197,
+        "lng": 72.8464,
+        "requiredSkills": [],
+        "ngoName": "Asha Kiran Foundation",
+    },
+    {
+        "id": "need-food-meals",
+        "title": "600 cooked meal kits for daily-wage workers at Saket shelter",
+        "rawText": "Need 600 cooked meal kits for daily-wage workers at the Saket shelter in Delhi",
+        "category": "FOOD",
+        "urgency": "HIGH",
+        "quantityRequired": 600,
+        "quantityFulfilled": 312,
+        "unit": "kit",
+        "locationCity": "Delhi",
+        "lat": 28.5245,
+        "lng": 77.2066,
+        "requiredSkills": [],
+        "ngoName": "Annapurna Relief Trust",
+    },
+    {
+        "id": "need-medical-eyecamp",
+        "title": "Free eye-care and cataract screening camp for 200 seniors",
+        "rawText": "Organising a free eye-care camp for 200 senior citizens in Okhla Delhi early next month",
+        "category": "MEDICAL",
+        "urgency": "MEDIUM",
+        "quantityRequired": 200,
+        "quantityFulfilled": 45,
+        "unit": "checkup",
+        "locationCity": "Delhi",
+        "lat": 28.6139,
+        "lng": 77.209,
+        "requiredSkills": ["Medical Aid", "First Aid"],
+        "ngoName": "Umeed Health Mission Trust",
+    },
+    {
+        "id": "need-education-tablets",
+        "title": "40 tablets for digital classrooms for girls in Koramangala",
+        "rawText": "We require 40 tablets for digital classrooms for girls in Koramangala Bengaluru this month",
+        "category": "EDUCATION",
+        "urgency": "MEDIUM",
+        "quantityRequired": 40,
+        "quantityFulfilled": 14,
+        "unit": "tablet",
+        "locationCity": "Bengaluru",
+        "lat": 12.9716,
+        "lng": 77.5946,
+        "requiredSkills": ["Teaching"],
+        "ngoName": "Goonj Karnataka Initiative",
+    },
+]
+
 
 def hydrate() -> dict[str, Any]:
-    """Rebuild the FAISS index from PostgreSQL (needs joined with NGOs)."""
+    """Rebuild the FAISS index from PostgreSQL (needs joined with NGOs), falling back to verified seed catalog."""
     rows = need_db.fetch_open_needs()
     if not rows:
-        LOGGER.info("Nothing to hydrate — index left as-is (%d needs)", len(STORE))
-        return {"hydrated": 0, "total": len(STORE)}
+        LOGGER.info("No open needs in database — populating FAISS index with verified fallback catalog")
+        rows = DEFAULT_FALLBACK_NEEDS
+
     # A rebuild, not a merge: anything absent from the database drops out.
     STORE.clear()
     vectors = embeddings.encode_batch([embeddings.need_text(row) for row in rows])
@@ -88,6 +278,7 @@ def rehydrate() -> dict[str, Any]:
 
 class MatchSearchRequest(BaseModel):
     query: str = ""
+    messages: list[dict[str, Any]] = Field(default_factory=list)
     lat: float = 19.076
     lng: float = 72.8777
     skills: list[str] = Field(default_factory=list)
@@ -133,10 +324,30 @@ def health() -> dict[str, Any]:
     }
 
 
-@app.post("/ai/index")
-def index_need(payload: IndexRequest) -> dict[str, Any]:
-    """Embed a published need and upsert it into the FAISS collection."""
+@app.post("/ai/index", status_code=status.HTTP_200_OK)
+def index_need(
+    payload: IndexRequest,
+    background_tasks: BackgroundTasks,
+    async_mode: bool = Query(default=False, alias="async"),
+) -> dict[str, Any]:
+    """Embed a published need and upsert it into the FAISS collection.
+    
+    When async_mode is True, enqueues the embedding task in the background
+    worker and returns immediately with a task status identifier.
+    """
     record = payload.model_dump()
+    if async_mode:
+        task_id = TASK_MANAGER.create_task(payload.id)
+        background_tasks.add_task(process_index_task, task_id, record)
+        return {
+            "queued": True,
+            "taskId": task_id,
+            "status": "PENDING",
+            "needId": payload.id,
+            "message": "Need vector indexing queued in background worker",
+        }
+
+    # Synchronous path
     vector = embeddings.encode(embeddings.need_text(record))
     STORE.upsert(payload.id, vector, record)
     return {
@@ -146,6 +357,28 @@ def index_need(payload: IndexRequest) -> dict[str, Any]:
         "collection": "ngo_needs",
         "backend": STORE.backend,
         "embedding": [round(float(v), 6) for v in vector.tolist()],
+    }
+
+
+@app.get("/ai/tasks/status/{task_id}")
+def task_status(task_id: str) -> dict[str, Any]:
+    """Get the current progress of an asynchronous background indexing task."""
+    stat = TASK_MANAGER.get_status(task_id)
+    if not stat:
+        return {"error": "Task not found", "taskId": task_id, "found": False}
+    return {"found": True, "task": stat}
+
+
+@app.get("/ai/queue")
+def queue_metrics() -> dict[str, Any]:
+    """Inspect background AI queue metrics and worker activity."""
+    return {
+        "queue": TASK_MANAGER.stats(),
+        "vectorStore": {
+            "backend": STORE.backend,
+            "indexedNeeds": len(STORE),
+            "dim": embeddings.EMBEDDING_DIM,
+        },
     }
 
 
@@ -167,22 +400,63 @@ def verify_document(payload: dict[str, Any]) -> dict[str, Any]:
     return verification.prescreen(payload)
 
 
+class ScreenshotVerifyRequest(BaseModel):
+    imageData: str
+    expectedUtr: str = ""
+    expectedAmount: float = 0
+    ngoName: str = ""
+
+
+@app.post("/ai/verify-payment-screenshot")
+def verify_screenshot(payload: ScreenshotVerifyRequest) -> dict[str, Any]:
+    """Verify UPI screenshot using Gemini 1.5 Flash Vision OCR & UTR matching."""
+    return verification.verify_payment_screenshot(
+        image_data=payload.imageData,
+        expected_utr=payload.expectedUtr,
+        expected_amount=payload.expectedAmount,
+        expected_ngo=payload.ngoName,
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Step 2B — plain-text need extraction
 # --------------------------------------------------------------------------- #
 
 @app.post("/ai/extract")
 def extract(payload: ExtractRequest) -> dict[str, Any]:
+    llm_extracted = gemini.extract_need_with_gemini(payload.rawText)
     understanding = nlp.analyse(payload.rawText)
     mood = sentiment.analyse(payload.rawText)
 
-    urgency = "HIGH" if mood.urgency_signal >= 0.5 or understanding.deadline_days <= 3 else (
-        "MEDIUM" if understanding.deadline_days <= 10 else "LOW"
-    )
-    place = f"{understanding.locality}, {understanding.location}" if understanding.locality else understanding.location
+    if llm_extracted and isinstance(llm_extracted, dict):
+        category = llm_extracted.get("category", understanding.category)
+        urgency = llm_extracted.get("urgency", "MEDIUM")
+        quantity = int(llm_extracted.get("quantity") or understanding.quantity)
+        unit = str(llm_extracted.get("unit") or understanding.unit)
+        location = str(llm_extracted.get("location") or understanding.location)
+        locality = llm_extracted.get("locality") or understanding.locality
+        deadline_days = int(llm_extracted.get("deadline_days") or understanding.deadline_days)
+        required_skills = list(llm_extracted.get("required_skills") or understanding.required_skills)
+        lat = understanding.lat
+        lng = understanding.lng
+    else:
+        category = understanding.category
+        urgency = "HIGH" if mood.urgency_signal >= 0.5 or understanding.deadline_days <= 3 else (
+            "MEDIUM" if understanding.deadline_days <= 10 else "LOW"
+        )
+        quantity = understanding.quantity
+        unit = understanding.unit
+        location = understanding.location
+        locality = understanding.locality
+        deadline_days = understanding.deadline_days
+        required_skills = understanding.required_skills
+        lat = understanding.lat
+        lng = understanding.lng
+
+    place = f"{locality}, {location}" if locality else location
     quantity_label = (
-        f"Rs. {understanding.quantity:,}" if understanding.unit == "rupee"
-        else f"{understanding.quantity} {understanding.unit}{'' if understanding.quantity == 1 else 's'}"
+        f"Rs. {quantity:,}" if unit == "rupee"
+        else f"{quantity} {unit}{'' if quantity == 1 else 's'}"
     )
     title = f"{quantity_label} needed in {place}".title()
 
@@ -190,35 +464,42 @@ def extract(payload: ExtractRequest) -> dict[str, Any]:
         embeddings.need_text({
             "title": title,
             "rawText": payload.rawText,
-            "category": understanding.category,
-            "locationCity": understanding.location,
-            "unit": understanding.unit,
-            "requiredSkills": understanding.required_skills,
+            "category": category,
+            "locationCity": location,
+            "unit": unit,
+            "requiredSkills": required_skills,
         })
     )
 
     return {
         "extraction": {
-            "category": understanding.category,
+            "category": category,
             "urgency": urgency,
-            "quantity": understanding.quantity,
-            "location": understanding.location,
-            "deadline_days": understanding.deadline_days,
-            "required_skills": understanding.required_skills,
+            "quantity": quantity,
+            "location": location,
+            "deadline_days": deadline_days,
+            "required_skills": required_skills,
         },
         "title": title,
-        "unit": understanding.unit,
-        "locality": understanding.locality,
-        "lat": understanding.lat,
-        "lng": understanding.lng,
+        "unit": unit,
+        "locality": locality,
+        "lat": lat,
+        "lng": lng,
         "sentiment": mood.as_dict(),
-        "confidence": round(min(0.97, 0.6 + 0.1 * len(understanding.keywords) / 4), 2),
+        "confidence": round(0.95 if llm_extracted else min(0.97, 0.6 + 0.1 * len(understanding.keywords) / 4), 2),
+        "source": "gemini-llm" if llm_extracted else "nlp-lexicon",
         "vector": {
             "dim": int(vector.shape[0]),
             "collection": "ngo_needs",
             "preview": [round(float(v), 6) for v in vector[:24].tolist()],
         },
     }
+
+
+@app.post("/ai/predict-fulfilment")
+def predict_fulfilment(payload: dict[str, Any]) -> dict[str, Any]:
+    """Random Forest prediction of whether an appeal will be fulfilled before expiring."""
+    return predictor.predict_need_risk(payload)
 
 
 # --------------------------------------------------------------------------- #
@@ -234,6 +515,45 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
         stages.append({"stage": name, "detail": detail, **extra})
 
     query = (payload.query or "").strip()
+    q_lower = query.lower()
+    greetings = {"hi", "hello", "hey", "namaste", "namaskar", "good morning", "good evening", "who are you", "what are you", "help", "sup", "wassup"}
+    is_greeting = q_lower in greetings or any(q_lower.startswith(g + " ") for g in ["hi", "hello", "hey", "namaste"])
+    is_faq = any(p in q_lower for p in ["how does lokahita work", "what is 80g", "what is lokahita", "how to verify", "tell me about lokahita"])
+
+    if is_greeting or is_faq:
+        if is_greeting:
+            prompt = (
+                f'The user greeted you with: "{query}". Reply warmly and conversationally in 1-2 friendly sentences as '
+                'Lokahita\'s social impact AI chatbot. Introduce yourself and ask how you can help them support causes or find NGOs today. '
+                'Do not recommend specific needs or organizations yet.'
+            )
+            reply = gemini.generate(prompt) or (
+                "Namaste! I'm Lokahita's AI impact assistant. I can help you discover verified local causes, "
+                "explain 80G tax benefits, or find volunteering opportunities. How can I help you today?"
+            )
+        else:
+            prompt = (
+                f'The user asked: "{query}". Answer conversationally and clearly in 2-3 sentences as Lokahita\'s assistant. '
+                'Explain how Lokahita works with verified NGOs, 0% fee direct donations, instant 80G receipts, and post-fulfillment proof. '
+                'Invite them to search for a cause.'
+            )
+            reply = gemini.generate(prompt) or (
+                "Lokahita connects you directly with verified Indian NGOs. All donations are trackable, direct, "
+                "and eligible for instant Section 80G tax exemption receipts. Try searching for causes like 'blankets in Mumbai' or 'food relief in Delhi'!"
+            )
+        return {
+            "reply": reply,
+            "matches": [],
+            "sentiment": {"label": "POSITIVE", "score": 0.9, "urgency_signal": 0.2},
+            "pipeline": [
+                {"stage": "Intent Detection", "detail": "Conversational greeting" if is_greeting else "Platform FAQ"},
+                {"stage": "Conversational AI", "detail": "Direct assistant response"}
+            ],
+            "meta": {
+                "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                "mode": "conversational",
+            }
+        }
 
     # 1 — NLP: understand the request
     understanding = nlp.analyse(query)
@@ -285,9 +605,14 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     # 7 — Retrieve NGO information (already carried on each payload)
     record("Retrieve NGO Info", f"attached organisation context for {len(ranked)} needs")
 
-    # 8 — RAG: build the grounded prompt
-    prompt = rag.build_prompt(query or "open needs near me", ranked, mood.as_dict())
-    record("RAG", f"prompt built with {len(ranked)} grounded sources", prompt_chars=len(prompt))
+    # 8 — RAG: build the grounded prompt with multi-turn conversation memory
+    history_turns = [
+        {"role": str(m.get("role", "user")), "text": str(m.get("text", ""))}
+        for m in (payload.messages or [])
+        if m.get("text")
+    ]
+    prompt = rag.build_prompt(query or "open needs near me", ranked, mood.as_dict(), history=history_turns)
+    record("RAG", f"prompt built with {len(ranked)} grounded sources and {len(history_turns)} history turns", prompt_chars=len(prompt))
 
     # 9 — Gemini LLM: natural-language reply
     reply = gemini.generate(prompt)

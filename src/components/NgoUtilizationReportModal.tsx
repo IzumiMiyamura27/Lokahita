@@ -33,7 +33,7 @@ export default function NgoUtilizationReportModal({ need, onClose }: { need: Rep
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30 }}
             transition={{ type: "spring", damping: 26, stiffness: 320 }}
-            className="w-full max-w-lg overflow-hidden rounded-[1.6rem] bg-cream shadow-lift"
+            className="w-full max-w-lg overflow-hidden rounded-[1.6rem] border border-ink/10 dark:border-ink/20 bg-cream shadow-lift"
           >
             <div className="relative bg-leaf px-6 pt-6 pb-14 text-foam">
               <div className="blockprint pointer-events-none absolute inset-0 text-foam/20" />

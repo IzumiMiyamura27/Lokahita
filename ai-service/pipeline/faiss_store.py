@@ -41,6 +41,12 @@ class NeedVectorStore:
     def __len__(self) -> int:
         return len(self._ids)
 
+    def __contains__(self, need_id: str) -> bool:
+        return need_id in self._payloads
+
+    def get(self, need_id: str) -> dict[str, Any] | None:
+        return self._payloads.get(need_id)
+
     def clear(self) -> None:
         """Drop every vector so hydration is a true rebuild, never a merge."""
         with self._lock:

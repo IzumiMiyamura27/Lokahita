@@ -125,7 +125,8 @@ export default function ExploreClient() {
                   if (!e.target.value.trim()) setRankMap(null);
                 }}
                 aria-label="Describe what you want to support"
-                className="min-h-10 w-full bg-transparent text-[0.85rem] font-medium outline-none"
+                placeholder="Try 'blankets near Mumbai', 'teach math', 'medical fund'..."
+                className="min-h-10 w-full bg-transparent text-[0.85rem] font-medium text-ink placeholder:text-ink/40 dark:placeholder:text-ink/55 outline-none"
                 onKeyDown={(e) => e.key === "Enter" && rankGrid()}
               />
             </div>

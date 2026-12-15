@@ -112,37 +112,24 @@ export default function RegisterClient() {
               role="radio"
               aria-checked={active}
               onClick={() => setRole(r.key)}
-              className={`group overflow-hidden rounded-2xl border text-left transition-all ${
+              className={`group flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all ${
                 active
                   ? "border-marigold bg-night text-foam shadow-lift"
-                  : "border-ink/10 bg-paper hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-card"
+                  : "border-ink/10 bg-paper hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-card text-ink"
               }`}
             >
-              <span className="relative block aspect-[4/3] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={r.image}
-                  alt=""
-                  width={640}
-                  height={640}
-                  className={`h-full w-full object-cover transition-all duration-500 ${
-                    active ? "scale-105" : "opacity-85 group-hover:scale-105 group-hover:opacity-100"
-                  }`}
-                />
-                {active && <span className="absolute inset-0 bg-marigold/15" />}
-                <span
-                  className={`absolute right-1.5 bottom-1.5 grid h-6 w-6 place-items-center rounded-full ${
-                    active ? "bg-marigold text-night" : "bg-paper/85 text-saffron"
-                  }`}
-                >
-                  <r.icon className="h-3 w-3" />
-                </span>
+              <span
+                className={`grid h-12 w-12 place-items-center rounded-2xl transition-all duration-300 ${
+                  active
+                    ? "bg-marigold text-night shadow-sm scale-105"
+                    : "bg-ink/5 text-ink/70 group-hover:bg-marigold/20 group-hover:text-saffron"
+                }`}
+              >
+                <r.icon className="h-6 w-6" />
               </span>
-              <span className="block px-2.5 py-2.5">
-                <span className="block text-[0.76rem] leading-tight font-semibold">{r.title}</span>
-                <span className={`mt-0.5 block text-[0.58rem] leading-snug ${active ? "text-foam/55" : "text-ink/45"}`}>
-                  {r.desc}
-                </span>
+              <span className="mt-2.5 block text-xs font-bold leading-tight">{r.title}</span>
+              <span className={`mt-0.5 block text-[0.62rem] leading-snug ${active ? "text-foam/60" : "text-ink/45"}`}>
+                {r.desc}
               </span>
             </button>
           );

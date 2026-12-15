@@ -40,7 +40,25 @@ export async function primaryNgo(ngoId?: string | null, sessionUser?: User | nul
   if (sessionUser?.role === "NGO") {
     const owned = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);
     if (owned[0]) return owned[0];
+
+    // Lazy create an unverified NGO for this authenticated NGO account if not yet created
+    const [created] = await db
+      .insert(ngos)
+      .values({
+        userId: sessionUser.id,
+        name: sessionUser.name,
+        registeredName: sessionUser.name,
+        mission: "Dedicated to social welfare and community empowerment.",
+        city: sessionUser.city ?? "Mumbai",
+        lat: sessionUser.lat ?? 19.076,
+        lng: sessionUser.lng ?? 72.8777,
+        isVerified: false,
+        badge: "NONE",
+      })
+      .returning();
+    return created ?? null;
   }
+  // Public visitors / unauthenticated users fall back to demo NGO
   const owner = await db.select().from(users).where(eq(users.email, DEMO.primaryNgoEmail)).limit(1);
   if (owner[0]) {
     const owned = await db.select().from(ngos).where(eq(ngos.userId, owner[0].id)).limit(1);

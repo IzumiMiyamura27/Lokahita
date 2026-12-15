@@ -1,119 +1,78 @@
-# Lokahita — Local Setup & Execution Guide
+# Lokahita — 100% Local Setup & Execution Guide
 
-This guide walks you through running the **Lokahita AI-Powered Social Impact Platform** locally on your machine.
-
----
-
-## 1. What Has Been Completed for You
-
-The following setup steps have already been completed in this workspace:
-
-1. **Frontend Dependencies**:
-   - Installed all 404 npm packages (`npm install` completed).
-   - Validated TypeScript typing (`npm run typecheck` passed with 0 errors).
-2. **AI Microservice (FastAPI + ML)**:
-   - Created a dedicated Python virtual environment in `.venv/`.
-   - Installed **FastAPI**, **Uvicorn**, **PyTorch**, **FAISS CPU**, **Sentence Transformers (`all-MiniLM-L6-v2`)**, **Google Generative AI**, **TheFuzz**, and **psycopg2**.
-   - Verified that all Python ML imports and FastAPI load successfully.
-3. **Environment & Helper Scripts**:
-   - Created [.env.example](file:///c:/Users/user/Desktop/College/Final%20year/Final%20year%20project/lokahita-technical-implementation-plan/.env.example) and [.env.local](file:///c:/Users/user/Desktop/College/Final%20year/Final%20year%20project/lokahita-technical-implementation-plan/.env.local).
-   - Created one-click Windows batch runners:
-     - `run-frontend.bat` — Starts the Next.js frontend at `http://localhost:3000`
-     - `run-ai-service.bat` — Starts the Python FastAPI service at `http://localhost:8100`
-     - `setup-database.bat` — Pushes database schema and seeds demo data
+The entire platform (Frontend, Backend, ML AI service, and PostgreSQL database) is configured to run **100% locally** on your machine without requiring any external cloud services.
 
 ---
 
-## 2. Setting Up the Database (PostgreSQL)
+## 1. Quick Start (Run Locally in 2 Clicks)
 
-Lokahita uses PostgreSQL to store NGOs, user accounts, needs, verifications, and donation ledger.
+We have provided simple Windows batch launchers in the project root:
 
-Choose **either Option A (Fastest, zero local installation)** or **Option B (Local PostgreSQL)**:
+1. **Step 1: Start PostgreSQL**  
+   Double-click **`start-postgres.bat`**  
+   *(Starts PostgreSQL on `localhost:5432` with database `app_db`)*
 
-### Option A: Free Instant Cloud PostgreSQL (Recommended — Takes 1 minute)
-You do not need to install any heavy software on Windows:
-1. Go to [Neon.tech](https://neon.tech) or [Supabase.com](https://supabase.com) and create a free PostgreSQL database.
-2. Copy the connection string (looks like `postgresql://username:password@ep-xyz.neon.tech/neondb?sslmode=require`).
-3. Open [.env.local](file:///c:/Users/user/Desktop/College/Final%20year/Final%20year%20project/lokahita-technical-implementation-plan/.env.local) and update `DATABASE_URL`:
-   ```env
-   DATABASE_URL="your-connection-string-here"
-   ```
+2. **Step 2: Start the Web Platform**  
+   Double-click **`run-frontend.bat`**  
+   *(Runs `npm run dev` and serves the app at **[http://localhost:3000](http://localhost:3000)**)*
 
-### Option B: Local PostgreSQL on Windows
-1. Download and run the official PostgreSQL for Windows installer:  
-   👉 [https://www.postgresql.org/download/windows/](https://www.postgresql.org/download/windows/)  
-   *(or run in PowerShell as Administrator: `winget install PostgreSQL.PostgreSQL`)*
-2. During installation, set the password for the `postgres` user (e.g. `postgres`).
-3. Open `pgAdmin` or `psql` and create a database named `app_db`:
-   ```sql
-   CREATE DATABASE app_db;
-   ```
-4. Verify [.env.local](file:///c:/Users/user/Desktop/College/Final%20year/Final%20year%20project/lokahita-technical-implementation-plan/.env.local) has:
-   ```env
-   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app_db
-   ```
+3. **(Optional) Step 3: Start the Python AI Microservice**  
+   Double-click **`run-ai-service.bat`**  
+   *(Runs the FastAPI SentenceTransformer + FAISS ML engine at `http://localhost:8100`)*
 
 ---
 
-## 3. Push Schema & Seed Initial Demo Data
+## 2. Environment Configuration
 
-Once your `DATABASE_URL` is configured in `.env.local`, initialize the database:
+Both `.env` and `.env.local` are pre-configured:
 
-**Method 1: Double-click `setup-database.bat`**  
-OR  
-**Method 2: In your terminal run:**
+```env
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/app_db
+SESSION_JWT_SECRET=lokahita-dev-jwt-secret-do-not-ship
+ADMIN_ACCESS_CODE=LOKAHITA-OPS
+GEMINI_API_KEY=
+```
+
+---
+
+## 3. Local PostgreSQL Details
+
+- **Binary Location**: `C:\Users\user\tools\pgsql\bin`
+- **Data Directory**: `C:\Users\user\tools\pgsql\data`
+- **Port**: `5432`
+- **User / Password**: `postgres` / `postgres` (Trust authentication enabled on localhost)
+- **Database Name**: `app_db`
+- **Pre-seeded Records**:
+  - `users`: 12 demo users across all roles (Admin, NGO, Donor, Volunteer)
+  - `ngos`: 5 verified NGOs across India
+  - `needs`: 10 open and partially fulfilled needs
+  - `donations`: ledger records
+
+To re-seed or push schema updates:
 ```powershell
 npx drizzle-kit push
 npx tsx src/db/seed.ts
 ```
 
-This creates all required tables (users, ngos, needs, verifications, donations, audit logs) and seeds realistic demo data including verified NGOs, open needs across India, and test accounts.
+---
+
+## 4. Key Demo Accounts
+
+You can log in at **http://localhost:3000/login** using any of these seeded accounts:
+
+| Role | Email | Notes |
+| :--- | :--- | :--- |
+| **Admin / Ops** | `ops@lokahita.in` | Full access to review NGO documents |
+| **Donor** | `aarav@demo.lokahita.in` | Direct donations, volunteering, 80G tax ledger |
+| **Volunteer** | `isha@demo.lokahita.in` | Skill matching & volunteering |
+| **NGO** | `asha.kiran@demo.lokahita.in` | Publish needs, post utilization proofs |
+
+- **Admin Access Code**: `LOKAHITA-OPS` *(required when registering new Admin accounts)*
+- **New Account Registration**: Available directly on the UI at `/register`.
 
 ---
 
-## 4. Running the Project
+## 5. Stopping the Services
 
-### Running the Web Platform (Next.js)
-Lokahita features a self-contained in-process edge pipeline — you can run the entire platform with just the frontend!
-
-**Option 1: Double-click `run-frontend.bat`**  
-OR  
-**Option 2: Run in terminal:**
-```powershell
-npm run dev
-```
-
-Open your browser to:
-👉 **http://localhost:3000**
-
----
-
-### (Optional) Running the Python AI Microservice
-If you want to run the standalone 9-stage Python ML pipeline (SentenceTransformers + FAISS + Gemini):
-
-1. **Double-click `run-ai-service.bat`**  
-   OR in terminal:
-   ```powershell
-   .\.venv\Scripts\activate
-   cd ai-service
-   python -m uvicorn main:app --port 8100 --reload
-   ```
-2. In [.env.local](file:///c:/Users/user/Desktop/College/Final%20year/Final%20year%20project/lokahita-technical-implementation-plan/.env.local), add:
-   ```env
-   AI_SERVICE_URL=http://localhost:8100
-   ```
-3. Restart `npm run dev`. Next.js will now route ML requests to the dedicated Python service.
-
----
-
-## 5. Key Platform Credentials & Access
-
-- **Admin Access Code**: `LOKAHITA-OPS`  
-  *(Required when registering an Admin account or approving NGO verifications)*
-- **Demo Accounts seeded in database**:
-  - **Admin**: `ops@lokahita.in`
-  - **Donor**: `aarav@demo.lokahita.in`
-  - **Volunteer**: `isha@demo.lokahita.in`
-  - **NGO**: `asha.kiran@demo.lokahita.in`
-- You can register new donor, NGO, or volunteer accounts directly from the UI at `/register`.
-- **Gemini LLM (Optional)**: Add your free API key from [Google AI Studio](https://aistudio.google.com/) as `GEMINI_API_KEY` in `.env.local` to enable generative natural language replies in the AI assistant.
+- To stop the frontend or AI service, simply close their command prompt windows.
+- To stop the PostgreSQL server, double-click **`stop-postgres.bat`**.

@@ -51,6 +51,7 @@ export default function RagChatbotOverlay() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
   // No AI assistant on auth pages
   const aiHidden = pathname === "/login" || pathname === "/register";
@@ -58,6 +59,12 @@ export default function RagChatbotOverlay() {
   useEffect(() => {
     if (aiHidden) setOpen(false);
   }, [aiHidden]);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => inputRef.current?.focus(), 150);
+    }
+  }, [open]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -80,13 +87,18 @@ export default function RagChatbotOverlay() {
     const query = text.trim();
     if (!query || busy) return;
     setInput("");
-    setMessages((m) => [...m, { role: "user", text: query }]);
+    const newMessages: Message[] = [...messages, { role: "user", text: query }];
+    setMessages(newMessages);
     setBusy(true);
     try {
       const res = await fetch("/api/ai/match-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, limit: 3 }),
+        body: JSON.stringify({ 
+          query, 
+          messages: newMessages.map((m) => ({ role: m.role, text: m.text })),
+          limit: 3 
+        }),
       });
       const data = await res.json();
       setMessages((m) => [...m, { role: "assistant", text: data.reply, matches: data.matches, pipeline: data.pipeline }]);
@@ -239,27 +251,33 @@ export default function RagChatbotOverlay() {
               </div>
             )}
 
-            {/* input */}
+            {/* input footer */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 send(input);
               }}
-              className="flex items-center gap-2 border-t border-ink/8 bg-paper px-3 py-3"
+              className="shrink-0 border-t border-ink/10 bg-cream/95 p-3.5 backdrop-blur-sm"
             >
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                aria-label="Message the Lokahita matching assistant"
-                className="flex-1 bg-transparent px-2 text-[0.85rem] font-medium outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || busy}
-                className="grid h-9 w-9 place-items-center rounded-full bg-night text-foam transition-all hover:bg-saffron disabled:opacity-30"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
+              <div className="relative flex items-center rounded-2xl border-2 border-ink/15 dark:border-ink/25 bg-white dark:bg-night/90 p-1 shadow-sm transition-all focus-within:border-saffron focus-within:ring-2 focus-within:ring-saffron/20 hover:border-ink/30 dark:hover:border-ink/40">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask a question or type a cause..."
+                  aria-label="Message the Lokahita matching assistant"
+                  className="w-full bg-transparent px-3 py-2 text-[0.875rem] font-medium text-ink placeholder:text-ink/40 dark:placeholder:text-ink/55 outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || busy}
+                  title="Send message"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-saffron text-night transition-all hover:bg-night hover:text-foam disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink/30"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
             </form>
           </motion.div>
         )}

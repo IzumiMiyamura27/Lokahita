@@ -1,14 +1,20 @@
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { createSession, jsonWithSession, publicUser, verifyPassword } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { sanitizeText } from "@/lib/sanitize";
 import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
 /** POST /api/auth/login — verify credentials, mint a session cookie. */
 export async function POST(req: Request) {
+  // Enforce sliding-window rate limit against brute-force attacks
+  const limited = enforceRateLimit(req, "auth_login");
+  if (limited) return limited;
+
   const body = (await req.json().catch(() => null)) as { email?: string; password?: string; role?: string } | null;
-  const email = body?.email?.trim().toLowerCase() ?? "";
+  const email = sanitizeText(body?.email).toLowerCase();
   const password = body?.password ?? "";
 
   if (!email || !password) {

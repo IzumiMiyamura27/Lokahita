@@ -47,11 +47,16 @@ def _load_model():
             try:
                 from sentence_transformers import SentenceTransformer
 
-                _model = SentenceTransformer(MODEL_NAME)
+                # Try local cached files first to avoid slow network retries
+                try:
+                    _model = SentenceTransformer(MODEL_NAME, local_files_only=True)
+                except Exception:
+                    # If not locally cached, try with a short timeout / no offline hang
+                    _model = SentenceTransformer(MODEL_NAME)
                 LOGGER.info("Loaded SentenceTransformer %s", MODEL_NAME)
             except Exception as exc:  # pragma: no cover - depends on runtime weights
                 _model_failed = True
-                LOGGER.warning("SentenceTransformer unavailable (%s); using hashed encoder", exc)
+                LOGGER.info("SentenceTransformer model not cached locally (%s); using 384-dim deterministic encoder", exc)
     return _model
 
 

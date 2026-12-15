@@ -15,6 +15,7 @@ import {
   Minus,
   PenLine,
   Plus,
+  QrCode,
   ScanSearch,
   Send,
   ShieldAlert,
@@ -79,6 +80,27 @@ export default function PostNeedClient() {
   const [skills, setSkills] = useState<string[]>([]);
   const [published, setPublished] = useState<{ id: string; status: string } | null>(null);
 
+  // NGO verification and payment settings
+  const [ngo, setNgo] = useState<{ id: string; name: string; isVerified: boolean } | null>(null);
+  const [upiId, setUpiId] = useState("");
+  const [upiQrUrl, setUpiQrUrl] = useState("");
+  const [uploadingQr, setUploadingQr] = useState(false);
+
+  useEffect(() => {
+    async function loadMe() {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ngo) setNgo(data.ngo);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    loadMe();
+  }, []);
+
   useEffect(() => {
     if (phase !== "analyzing") return;
     const id = setInterval(() => setStageIdx((i) => Math.min(i + 1, ANALYZE_STAGES.length - 1)), 700);
@@ -134,6 +156,8 @@ export default function PostNeedClient() {
           deadlineDays,
           requiredSkills: skills,
           aiExtraction: ai ? JSON.parse(JSON.stringify(ai.extraction)) : undefined,
+          upiId: category === "FUNDS" ? upiId : undefined,
+          upiQrUrl: category === "FUNDS" ? upiQrUrl : undefined,
         }),
       });
       const data = await res.json();
@@ -381,6 +405,79 @@ export default function PostNeedClient() {
                     </div>
                   </div>
 
+                  {/* Monetary (FUNDS) Campaign Verification Guard & Direct UPI Settings */}
+                  {category === "FUNDS" && ngo && !ngo.isVerified && (
+                    <div className="mt-5 rounded-2xl border border-terra/30 bg-terra/10 p-4 text-xs">
+                      <p className="flex items-center gap-1.5 font-bold text-terra">
+                        <ShieldAlert className="h-4 w-4" /> Monetary (FUNDS) Campaigns Restricted
+                      </p>
+                      <p className="mt-1 text-ink/75 leading-relaxed">
+                        Only verified NGOs can raise monetary funds. Your NGO account is currently unverified.
+                        You can select another category (Food, Clothing, Education, Medical, Volunteer Time) or complete verification first.
+                      </p>
+                      <Link
+                        href="/ngo/verify"
+                        className="mt-3 inline-flex items-center gap-1 rounded-full bg-terra px-4 py-1.5 text-[0.72rem] font-bold text-foam hover:opacity-90 shadow-sm"
+                      >
+                        Start NGO Verification <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {category === "FUNDS" && ngo && ngo.isVerified && (
+                    <div className="mt-5 rounded-2xl border border-marigold/30 bg-marigold/10 p-4">
+                      <p className="text-[0.68rem] font-bold tracking-widest text-saffron uppercase flex items-center gap-1.5">
+                        <QrCode className="h-4 w-4" /> Direct Bank UPI QR Settings (0% Fee)
+                      </p>
+                      <p className="mt-1 text-[0.72rem] text-ink/65 leading-relaxed">
+                        Donors can pay directly to your NGO bank account without gateway fees.
+                      </p>
+                      <div className="mt-3 space-y-3">
+                        <div>
+                          <label className="text-[0.62rem] font-bold uppercase tracking-wider text-ink/50">
+                            NGO UPI ID (VPA)
+                          </label>
+                          <input
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            placeholder="e.g. yourorg@sbi"
+                            className="mt-1 w-full rounded-xl border border-ink/15 dark:border-ink/25 bg-white dark:bg-night/90 px-3 py-2 text-xs font-mono font-semibold text-ink outline-none focus:border-marigold"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[0.62rem] font-bold uppercase tracking-wider text-ink/50">
+                            Upload Official Bank UPI QR Code Image
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingQr}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setUploadingQr(true);
+                              try {
+                                const fd = new FormData();
+                                fd.append("file", file);
+                                fd.append("category", "verification");
+                                const res = await fetch("/api/upload", { method: "POST", body: fd });
+                                const d = await res.json();
+                                if (res.ok && d.url) setUpiQrUrl(d.url);
+                              } catch (err) {
+                                console.error("QR upload error", err);
+                              } finally {
+                                setUploadingQr(false);
+                              }
+                            }}
+                            className="mt-1 block w-full text-xs text-ink/70 file:mr-2 file:rounded-full file:border-0 file:bg-night file:px-3 file:py-1 file:text-xs file:font-semibold file:text-foam"
+                          />
+                          {uploadingQr && <p className="mt-1 text-[0.65rem] text-ink/50">Uploading QR image…</p>}
+                          {upiQrUrl && <p className="mt-1 text-[0.65rem] text-leaf font-semibold">✓ QR code image attached successfully</p>}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {error && (
                     <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex items-start gap-2 rounded-xl bg-terra/10 px-4 py-3 text-[0.78rem] font-medium text-terra">
                       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /> {error}
@@ -389,8 +486,8 @@ export default function PostNeedClient() {
 
                   <button
                     onClick={publish}
-                    disabled={busy || !title.trim()}
-                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-marigold py-4 text-[0.9rem] font-bold text-night transition-all hover:bg-marigold-2 hover:shadow-lift disabled:opacity-40"
+                    disabled={busy || !title.trim() || (category === "FUNDS" && ngo !== null && !ngo.isVerified)}
+                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-marigold py-4 text-[0.9rem] font-bold text-night transition-all hover:bg-marigold-2 hover:shadow-lift disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
                     Publish live — status OPEN
