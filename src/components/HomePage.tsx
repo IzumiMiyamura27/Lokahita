@@ -10,7 +10,6 @@ import {
   Landmark,
   MessageSquareText,
   Radar,
-  Receipt,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -19,9 +18,8 @@ import {
 import { CATEGORY_META, HERO_IMAGE, HERO_IMAGE_2 } from "@/lib/constants";
 import NeedCard, { type NeedDTO } from "./NeedCard";
 import RazorpayCheckoutModal from "./RazorpayCheckoutModal";
-import TopoBackground from "./topo-background";
 import { CountUp, Reveal, Stagger, staggerItem } from "./motion";
-import { ProgressBar, SectionHeading } from "./ui-bits";
+import { SectionHeading } from "./ui-bits";
 
 interface Stats {
   verifiedNgos: number;
@@ -96,19 +94,20 @@ const PROBLEMS = [
 
 export default function HomePage({ stats, featuredNeeds }: { stats: Stats; featuredNeeds: NeedDTO[] }) {
   const [donateNeed, setDonateNeed] = useState<NeedDTO | null>(null);
-  const featured = featuredNeeds[0];
 
   return (
     <div className="relative overflow-clip">
       {/* ======================= HERO ======================= */}
-      <section className="relative">
-        {/* ThreeUI Topo Field — elevation bands in marigold on night */}
-        <TopoBackground hue={36} saturation={1.2} speed={0.85} />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-paper/88 via-paper/62 to-paper" />
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-24 right-[-10%] h-[34rem] w-[34rem] rounded-full bg-marigold/14 blur-3xl" />
-          <div className="absolute bottom-[-20%] left-[-8%] h-[28rem] w-[28rem] rounded-full bg-leaf/10 blur-3xl" />
-        </div>
+      <section className="relative overflow-hidden">
+        {/* Subtle editorial Deep Aubergine gridlines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.045] dark:opacity-[0.06]"
+          style={{
+            backgroundImage: "linear-gradient(to right, var(--color-ink) 1px, transparent 1px)",
+            backgroundSize: "96px 100%",
+          }}
+        />
 
         <div className="relative mx-auto grid max-w-7xl gap-14 px-5 pt-32 pb-10 md:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pt-40">
           <div>
@@ -170,48 +169,24 @@ export default function HomePage({ stats, featuredNeeds }: { stats: Stats; featu
           {/* Visual */}
           <Reveal delay={0.2} className="relative hidden lg:block" y={40}>
             <div className="relative ml-auto w-[26rem]">
-              <div className="henna-frame absolute -top-5 -right-5 h-full w-full rounded-t-[13rem] rounded-b-[2rem] text-marigold/50" />
-              <div className="relative overflow-hidden rounded-t-[13rem] rounded-b-[2rem] border border-ink/10 shadow-lift">
+              {/* Clean Deep Aubergine offset frame & subtle warm edge glow */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-4 rounded-t-[14rem] rounded-b-[2.5rem] opacity-70 blur-2xl"
+                style={{
+                  background:
+                    "radial-gradient(circle at 65% 35%, rgba(217, 130, 20, 0.22), transparent 60%), radial-gradient(circle at 35% 70%, rgba(25, 9, 34, 0.28), transparent 65%)",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-3.5 -right-3.5 h-full w-full rounded-t-[13rem] rounded-b-[2rem] border border-ink/20 bg-parch/40"
+              />
+              <div className="relative overflow-hidden rounded-t-[13rem] rounded-b-[2rem] border border-ink/20 shadow-lift">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={HERO_IMAGE} alt="Volunteers moving relief supplies" className="h-[30rem] w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-night/50 via-transparent to-transparent" />
               </div>
-
-              {/* floating: live need */}
-              <motion.div
-                initial={{ opacity: 0, x: -30 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.7, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute top-16 -left-24 w-60 animate-float rounded-2xl border border-ink/10 bg-cream/95 p-4 shadow-lift backdrop-blur"
-                style={{ ["--fl-rot" as never]: "-4deg" }}
-              >
-                <p className="text-[0.6rem] font-bold tracking-[0.24em] text-saffron uppercase">Live match · 94%</p>
-                <p className="font-display mt-1.5 text-[0.98rem] leading-snug font-medium">
-                  {featured ? featured.title : "Blankets for shelter families in Andheri"}
-                </p>
-                <div className="mt-2.5 flex items-center gap-2">
-                  <ProgressBar pct={featured?.fulfillmentPct ?? 53} />
-                  <span className="text-[0.66rem] font-bold text-saffron">{featured?.fulfillmentPct ?? 53}%</span>
-                </div>
-              </motion.div>
-
-              {/* floating: 80G receipt */}
-              <motion.div
-                initial={{ opacity: 0, x: 30 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.95, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute -right-10 bottom-20 w-52 animate-float rounded-2xl border border-ink/10 bg-night p-4 text-foam shadow-lift"
-                style={{ ["--fl-rot" as never]: "5deg", animationDelay: "1.2s" }}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-marigold text-night">
-                    <Receipt className="h-3.5 w-3.5" />
-                  </span>
-                  <p className="text-[0.66rem] font-semibold tracking-wider uppercase">80G issued instantly</p>
-                </div>
-                <p className="font-mono mt-2 text-[0.72rem] text-marigold">80G/2026-27/00037</p>
-                <p className="mt-1 text-[0.66rem] text-foam/50">HMAC-verified · on payment success</p>
-              </motion.div>
             </div>
           </Reveal>
         </div>

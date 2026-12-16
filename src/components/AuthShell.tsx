@@ -39,8 +39,8 @@ export default function AuthShell({
         </div>
       </div>
 
-      {/* ---------- frieze above ---------- */}
-      <Frieze src="/images/auth-band-top.webp" alt="Block-print frieze of figures carrying relief supplies" position="top" />
+      {/* ---------- decorative frieze above ---------- */}
+      <Frieze position="top" />
 
       {/* ---------- form in the middle ---------- */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-10 sm:px-6">
@@ -67,8 +67,8 @@ export default function AuthShell({
         </motion.div>
       </main>
 
-      {/* ---------- frieze below ---------- */}
-      <Frieze src="/images/auth-band-bottom.webp" alt="Block-print frieze of lotus flowers and village rooftops" position="bottom" />
+      {/* ---------- decorative frieze below ---------- */}
+      <Frieze position="bottom" />
 
       {footer && (
         <div className="relative z-20 px-5 py-6 text-center text-[0.78rem] text-ink/55">{footer}</div>
@@ -77,16 +77,38 @@ export default function AuthShell({
   );
 }
 
-function Frieze({ src, alt, position }: { src: string; alt: string; position: "top" | "bottom" }) {
+function Frieze({ position }: { position: "top" | "bottom" }) {
   return (
-    <div className="relative h-24 w-full shrink-0 overflow-hidden sm:h-32 lg:h-40">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} width={1600} height={420} className="h-full w-full object-cover" />
+    <div aria-hidden="true" className="relative h-20 w-full shrink-0 overflow-hidden sm:h-24">
+      {/* Editorial Deep Aubergine gridlines */}
+      <div
+        className="absolute inset-0 opacity-[0.06]"
+        style={{
+          backgroundImage: "linear-gradient(to right, var(--color-ink) 1px, transparent 1px)",
+          backgroundSize: "72px 100%",
+        }}
+      />
+      {/* Repeating Deep Aubergine & Marigold lotus-arch motif */}
+      <svg
+        viewBox="0 0 1200 96"
+        preserveAspectRatio="xMidYMid slice"
+        className="h-full w-full text-ink/15 dark:text-marigold/15"
+      >
+        <defs>
+          <pattern id={`lokahita-frieze-${position}`} width="120" height="96" patternUnits="userSpaceOnUse">
+            <path d="M0 48 Q30 14 60 48 T120 48" fill="none" stroke="currentColor" strokeWidth="1.2" />
+            <path d="M60 22c5 6 8 11 8 17 0 4.5-3.5 8.5-8 9.5-4.5-1-8-5-8-9.5 0-6 3-11 8-17Z" fill="#d98214" fillOpacity="0.18" />
+            <circle cx="60" cy="72" r="2.2" fill="#d98214" fillOpacity="0.45" />
+            <circle cx="0" cy="48" r="2" fill="currentColor" />
+          </pattern>
+        </defs>
+        <rect width="1200" height="96" fill={`url(#lokahita-frieze-${position})`} />
+      </svg>
       <div
         className={`absolute inset-0 ${
           position === "top"
-            ? "bg-gradient-to-b from-paper/25 via-paper/5 to-paper"
-            : "bg-gradient-to-t from-paper/25 via-paper/5 to-paper"
+            ? "bg-gradient-to-b from-parch/40 via-transparent to-paper"
+            : "bg-gradient-to-t from-parch/40 via-transparent to-paper"
         }`}
       />
     </div>

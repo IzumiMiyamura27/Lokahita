@@ -22,18 +22,18 @@ interface Me {
 export function Logo({ dark = false }: { dark?: boolean }) {
   return (
     <Link href="/" aria-label="Lokahita home" className="group flex min-w-0 items-center gap-2.5">
-      <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-marigold text-night transition-transform duration-500 group-hover:rotate-[20deg]">
-        <svg viewBox="0 0 24 24" className="h-5.5 w-5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M12 21c-4 0-7-2.6-7-6 2.6 0 5 1 7 3.2C14 16 16.4 15 19 15c0 3.4-3 6-7 6Z" />
-          <path d="M12 18.2V7.5" />
-          <path d="M12 7.5C9.5 5.2 8 3 8 3s2.4.5 4 2.5C13.6 3.5 16 3 16 3s-1.5 2.2-4 4.5Z" />
+      <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-marigold/35 bg-night text-marigold shadow-sm transition-transform duration-500 group-hover:scale-105">
+        <svg viewBox="0 0 24 24" className="h-5.5 w-5.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3.5c2.2 2.4 3.4 4.7 3.4 7.1 0 2.1-1.5 3.9-3.4 4.4-1.9-.5-3.4-2.3-3.4-4.4 0-2.4 1.2-4.7 3.4-7.1Z" fill="currentColor" fillOpacity="0.2" />
+          <path d="M5.2 11.5c2.6.2 4.9 1.6 6.8 4 1.9-2.4 4.2-3.8 6.8-4-.2 4.3-3.1 7-6.8 7-3.7 0-6.6-2.7-6.8-7Z" />
+          <circle cx="12" cy="9.5" r="1.2" fill="currentColor" stroke="none" />
         </svg>
       </span>
       <span className="leading-none">
         <span className={`font-display text-[1.35rem] font-semibold tracking-tight ${dark ? "text-foam" : "text-ink"}`}>
           Lokahita
         </span>
-        <span className={`block text-[0.55rem] font-medium tracking-[0.28em] uppercase ${dark ? "text-foam/60" : "text-ink/50"}`}>
+        <span className={`block text-[0.55rem] font-medium tracking-[0.28em] uppercase ${dark ? "text-foam/60" : "text-ink/55"}`}>
           लोकहिताय · for all
         </span>
       </span>
@@ -151,10 +151,12 @@ export default function Nav() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => window.dispatchEvent(new CustomEvent("lokahita:open-chat"))}
-            className="hidden items-center gap-2 rounded-full border border-ink/15 bg-cream/70 px-4 py-2 text-[0.8rem] font-medium text-ink/80 transition-all hover:border-marigold hover:bg-marigold/15 md:flex"
+            className="group hidden items-center gap-2 rounded-full border border-ink/20 bg-parch/80 px-4 py-2 text-[0.78rem] font-semibold text-ink shadow-sm transition-all hover:border-marigold hover:bg-night hover:text-foam md:flex"
           >
-            <Sparkles className="h-3.5 w-3.5 text-saffron" />
-            Ask Lokahita
+            <span>Ask Lokahita</span>
+            <span className="rounded-full bg-night px-2 py-0.5 text-[0.6rem] font-bold tracking-wider text-marigold uppercase transition-colors group-hover:bg-marigold group-hover:text-night">
+              AI
+            </span>
           </button>
 
           <ThemeToggleButton className="hidden md:grid" />

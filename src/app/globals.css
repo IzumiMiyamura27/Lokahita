@@ -1,30 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f5f0e4;
-  --color-cream: #fbf8f0;
-  --color-parch: #efe8d6;
-  --color-ink: #12201a;
-  --color-ink-2: #1c2e25;
-  --color-night: #0b1611;
-  --color-night-2: #102018;
-  --color-leaf: #2e6b4f;
-  --color-leaf-2: #3e7c59;
-  --color-marigold: #e39a2d;
-  --color-marigold-2: #efb04a;
-  --color-saffron: #c97a2b;
-  --color-terra: #c4553b;
-  --color-mist: #e3dcc9;
-  --color-sage: #8fa893;
-  --color-dusk: #5c6f60;
+  /* Light mode — Dimensional Ice Silver + Rich Deep Aubergine + subtle Marigold */
+  --color-paper: #eaecf1;
+  --color-cream: #f4f5f8;
+  --color-parch: #dfd8e8;
+  --color-ink: #190922;
+  --color-ink-2: #2b133a;
+  --color-night: #16071f;
+  --color-night-2: #261036;
+  --color-leaf: #247858;
+  --color-leaf-2: #32946e;
+  --color-marigold: #d98214;
+  --color-marigold-2: #eb9a2d;
+  --color-saffron: #b8610d;
+  --color-terra: #c74b42;
+  --color-mist: #cdc3da;
+  --color-sage: #6f5f7d;
+  --color-dusk: #453352;
   /* constant light-on-dark foreground — never theme-flipped */
-  --color-foam: #fbf8f0;
+  --color-foam: #f4f5f8;
 
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
   --font-sans: var(--font-space), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-card: 0 1px 2px rgba(18, 32, 26, 0.06), 0 12px 32px -12px rgba(18, 32, 26, 0.22);
-  --shadow-lift: 0 2px 4px rgba(18, 32, 26, 0.08), 0 24px 48px -16px rgba(18, 32, 26, 0.3);
+  --shadow-card: 0 1px 3px rgba(25, 9, 34, 0.08), 0 12px 32px -12px rgba(25, 9, 34, 0.18);
+  --shadow-lift: 0 2px 6px rgba(25, 9, 34, 0.12), 0 24px 48px -16px rgba(25, 9, 34, 0.26);
 
   --animate-marquee: marquee 36s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
@@ -57,65 +58,64 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Dark theme — semantic token inversion.                               */
-/* Surfaces + body ink flip; accent palette brightened for legibility.  */
+/* Dark theme — Deep Aubergine + Ice Silver + Marigold accents.         */
 /* ------------------------------------------------------------------ */
 .dark {
   color-scheme: dark;
-  --color-paper: #0b130f;
-  --color-cream: #14221a;
-  --color-parch: #192a20;
-  --color-ink: #f0ece1;
-  --color-ink-2: #faf7f2;
-  --color-night: #1f3328;
-  --color-night-2: #274032;
-  --color-mist: #2d4134;
-  --color-sage: #75977f;
-  --color-dusk: #a8bcae;
-  --color-leaf: #52b788;
-  --color-leaf-2: #74c69d;
-  --color-saffron: #e89b3f;
-  --color-marigold: #f3b145;
-  --color-marigold-2: #f7c36a;
-  --color-terra: #e26d4b;
-  --color-foam: #fbf8f0;
+  --color-paper: #0e0814;
+  --color-cream: #180f22;
+  --color-parch: #21152e;
+  --color-ink: #eceef4;
+  --color-ink-2: #f7f8fb;
+  --color-night: #2a1b3b;
+  --color-night-2: #36234b;
+  --color-mist: #38284a;
+  --color-sage: #8d7f9e;
+  --color-dusk: #b4a9c4;
+  --color-leaf: #42b883;
+  --color-leaf-2: #62cf9d;
+  --color-saffron: #f09528;
+  --color-marigold: #f5a623;
+  --color-marigold-2: #ffc057;
+  --color-terra: #e56b63;
+  --color-foam: #f8f9fb;
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
-  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.5), 0 24px 48px -16px rgba(0, 0, 0, 0.75);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.48), 0 12px 32px -12px rgba(0, 0, 0, 0.72);
+  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.58), 0 24px 48px -16px rgba(0, 0, 0, 0.82);
 }
 
 /* Dark mode accessibility & contrast boost across all dashboards */
 .dark [class*="border-ink/"] {
-  border-color: rgba(240, 236, 225, 0.16);
+  border-color: rgba(236, 238, 244, 0.16);
 }
 
 .dark [class*="border-ink/8"],
 .dark [class*="border-ink/10"],
 .dark [class*="border-ink/12"],
 .dark [class*="border-ink/15"] {
-  border-color: rgba(240, 236, 225, 0.18);
+  border-color: rgba(236, 238, 244, 0.18);
 }
 
 .dark .text-ink\/35,
 .dark .text-ink\/40,
 .dark .text-ink\/45 {
-  color: rgba(240, 236, 225, 0.68);
+  color: rgba(236, 238, 244, 0.68);
 }
 
 .dark .text-ink\/50,
 .dark .text-ink\/55 {
-  color: rgba(240, 236, 225, 0.78);
+  color: rgba(236, 238, 244, 0.78);
 }
 
 .dark .text-ink\/60,
 .dark .text-ink\/70 {
-  color: rgba(240, 236, 225, 0.88);
+  color: rgba(236, 238, 244, 0.88);
 }
 
 /* Elevated buttons & active badges in dark mode */
 .dark .bg-night {
   background-color: var(--color-night);
-  border: 1px solid rgba(240, 236, 225, 0.18);
+  border: 1px solid rgba(236, 238, 244, 0.18);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -130,8 +130,8 @@ select option {
 }
 
 .dark select option {
-  background-color: #14221a;
-  color: #f0ece1;
+  background-color: #180f22;
+  color: #eceef4;
 }
 
 html {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, RotateCcw, Send, X } from "lucide-react";
 import Link from "next/link";
 import { URGENCY_META, type Urgency } from "@/lib/constants";
 import { ProgressBar } from "./ui-bits";
@@ -120,11 +120,14 @@ export default function RagChatbotOverlay() {
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         transition={{ delay: 1, type: "spring", damping: 14 }}
-        className="fixed right-5 bottom-5 z-[65] grid h-14 w-14 place-items-center overflow-hidden rounded-full bg-marigold text-night shadow-lift transition-transform hover:scale-105 md:right-8 md:bottom-8"
+        className="group fixed right-5 bottom-5 z-[65] flex h-13 items-center gap-2.5 overflow-hidden rounded-2xl border border-marigold/45 bg-night px-4 text-foam shadow-lift transition-all hover:scale-105 hover:border-marigold md:right-8 md:bottom-8"
         aria-label="Ask Lokahita"
       >
-        <span className="shimmer absolute inset-0" />
-        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+        <span className="relative grid h-7 w-7 place-items-center rounded-lg bg-marigold text-[0.68rem] font-extrabold tracking-wider text-night">
+          {open ? <X className="h-4 w-4" /> : "AI"}
+          {!open && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 animate-pulse-dot rounded-full border-2 border-night bg-leaf-2" />}
+        </span>
+        {!open && <span className="hidden pr-0.5 text-[0.78rem] font-semibold tracking-wide sm:inline">Ask Lokahita</span>}
       </motion.button>
 
       <AnimatePresence>
@@ -139,8 +142,8 @@ export default function RagChatbotOverlay() {
             {/* header */}
             <div className="flex items-center justify-between bg-night px-5 py-4 text-foam">
               <div className="flex items-center gap-3">
-                <span className="relative grid h-9 w-9 place-items-center rounded-full bg-marigold/20">
-                  <Sparkles className="h-4 w-4 text-marigold" />
+                <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-marigold/20 text-xs font-extrabold tracking-wider text-marigold">
+                  AI
                   <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse-dot rounded-full bg-leaf-2" />
                 </span>
                 <div>
@@ -257,9 +260,9 @@ export default function RagChatbotOverlay() {
                 e.preventDefault();
                 send(input);
               }}
-              className="shrink-0 border-t border-ink/10 bg-cream/95 p-3.5 backdrop-blur-sm"
+              className="shrink-0 border-t border-ink/15 bg-parch/80 p-3.5 backdrop-blur-sm dark:bg-cream/95"
             >
-              <div className="relative flex items-center rounded-2xl border-2 border-ink/15 dark:border-ink/25 bg-white dark:bg-night/90 p-1 shadow-sm transition-all focus-within:border-saffron focus-within:ring-2 focus-within:ring-saffron/20 hover:border-ink/30 dark:hover:border-ink/40">
+              <div className="relative flex items-center rounded-2xl border-2 border-ink/30 bg-white p-1 shadow-sm transition-all focus-within:border-marigold focus-within:ring-2 focus-within:ring-marigold/25 hover:border-ink/45 dark:border-ink/25 dark:bg-night">
                 <input
                   ref={inputRef}
                   type="text"
@@ -267,13 +270,13 @@ export default function RagChatbotOverlay() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Ask a question or type a cause..."
                   aria-label="Message the Lokahita matching assistant"
-                  className="w-full bg-transparent px-3 py-2 text-[0.875rem] font-medium text-ink placeholder:text-ink/40 dark:placeholder:text-ink/55 outline-none"
+                  className="w-full bg-transparent px-3 py-2 text-[0.875rem] font-medium text-[#190922] placeholder:text-[#190922]/55 outline-none dark:text-foam dark:placeholder:text-foam/50"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || busy}
                   title="Send message"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-saffron text-night transition-all hover:bg-night hover:text-foam disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink/30"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-night text-marigold transition-all hover:bg-marigold hover:text-night disabled:cursor-not-allowed disabled:bg-ink/15 disabled:text-ink/35"
                 >
                   <Send className="h-4 w-4" />
                 </button>
