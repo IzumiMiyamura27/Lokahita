@@ -1,7 +1,7 @@
 # =====================================================================
 # Lokahita — full three-tier stack
 #
-#   React/Next.js frontend  ->  Spring Boot (Java 17 + Hibernate + Maven)
+#   React/Next.js frontend  ->  Spring Boot (Java 25 + Hibernate + Maven)
 #                           ->  FastAPI (Python ML + RAG)  ->  Gemini
 #                           ->  PostgreSQL
 #

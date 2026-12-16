@@ -19,7 +19,7 @@ Four gaps break giving in India, and the platform is organised around closing th
 ```
 User message
   └─ React / Next.js frontend
-       └─ Spring Boot (Java 17 · Hibernate · Maven)      ← state machines, JWT, payments
+       └─ Spring Boot (Java 25 · Hibernate · Maven)      ← state machines, JWT, payments
             └─ FastAPI (Python)                          ← Java↔Python bridge
                  ├─ NLP                 understand the request
                  ├─ Sentiment AI        understand the meaning
@@ -34,11 +34,11 @@ User message
   └─ Result rendered back to the user
 ```
 
-### `backend/` — Spring Boot core (Java 17, Hibernate/JPA, Maven)
+### `backend/` — Spring Boot core (Java 25, Hibernate/JPA, Maven)
 
 | Path                                   | Responsibility                                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pom.xml`                              | Maven build: Spring Boot 3.3, Spring Data JPA (Hibernate), PostgreSQL, JJWT, iText, WebFlux |
+| `pom.xml`                              | Maven build: Spring Boot 3.5, Spring Data JPA (Hibernate), PostgreSQL, JJWT, iText, WebFlux |
 | `domain/`                              | JPA entities: `UserAccount`, `Ngo`, `NgoVerification`, `Need`, `Donation` + lifecycle enums |
 | `repository/Repositories.java`         | Spring Data JPA repositories (Hibernate-generated implementations)                          |
 | `service/WorkflowGuards.java`          | Legal transitions for all four state machines                                               |
