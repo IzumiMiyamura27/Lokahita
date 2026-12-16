@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { ngos, users } from "@/db/schema";
 import { CITIES } from "@/lib/constants";
 import { createSession, hashPassword, jsonWithSession, publicUser } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -16,7 +16,7 @@ type Role = (typeof ROLES)[number];
 
 /** Operations accounts can read applicant PII, so they need an issued code. */
 function adminCodeIsValid(code: string | undefined): boolean {
-  const expected = process.env.ADMIN_ACCESS_CODE ?? "LOKAHITA-OPS";
+  const expected = process.env.ADMIN_ACCESS_CODE ?? (process.env.NODE_ENV === "production" ? "" : "LOKAHITA-OPS");
   return typeof code === "string" && code.trim().toUpperCase() === expected.toUpperCase();
 }
 
@@ -77,11 +77,11 @@ export async function POST(req: Request) {
     )[0];
   }
 
-  // If registering as an NGO, ensure an NGO organization record is created for this account
+  // Every NGO login must own an organisation record. Without this, the NGO
+  // dashboard and publish flow silently fall back to the seeded demo NGO.
   if (role === "NGO") {
-    const { ngos } = await import("@/db/schema");
-    const existingNgo = await db.select().from(ngos).where(eq(ngos.userId, user.id)).limit(1);
-    if (!existingNgo[0]) {
+    const owned = await db.select({ id: ngos.id }).from(ngos).where(eq(ngos.userId, user.id)).limit(1);
+    if (!owned[0]) {
       await db.insert(ngos).values({
         userId: user.id,
         name,

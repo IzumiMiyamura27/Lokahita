@@ -36,8 +36,8 @@ export async function POST(req: Request) {
   } | null;
 
   const sessionUser = await getSessionUser();
-  if (!sessionUser) {
-    return Response.json({ error: "Please sign in to donate", authRequired: true }, { status: 401 });
+  if (!sessionUser || sessionUser.role !== "DONOR") {
+    return Response.json({ error: "Sign in with a donor account to donate", authRequired: true }, { status: 401 });
   }
 
   const needId = sanitizeText(body?.needId);

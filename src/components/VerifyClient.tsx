@@ -103,29 +103,19 @@ export default function VerifyClient() {
   }, [step, holder, pan, darpan, ifsc, panOk, darpanOk, registeredName, docs]);
 
   async function uploadDoc(kind: "80g" | "pan" | "reg", file: File) {
-    setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", scan: 25, done: false } }));
+    setError("");
+    setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", scan: 35, done: false } }));
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("category", "verification");
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload failed");
-      setDocs((d) => ({
-        ...d,
-        [kind]: { file: file.name, url: data.url, scan: 100, done: true },
-      }));
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to upload file";
-      setError(msg);
-      setDocs((d) => {
-        const next = { ...d };
-        delete next[kind];
-        return next;
-      });
+      const form = new FormData();
+      form.set("kind", kind);
+      form.set("file", file);
+      const response = await fetch("/api/documents", { method: "POST", body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Document upload failed");
+      setDocs((d) => ({ ...d, [kind]: { file: data.name, url: data.url, scan: 100, done: true } }));
+    } catch (e) {
+      setDocs((d) => ({ ...d, [kind]: null }));
+      setError(e instanceof Error ? e.message : "Document upload failed");
     }
   }
 
@@ -204,8 +194,7 @@ export default function VerifyClient() {
             Prove who you are. <em className="display-italic text-leaf">Once.</em>
           </h1>
           <p className="mt-4 max-w-lg text-[0.92rem] leading-relaxed text-ink/60">
-            Format gates run as you type; our document AI pre-screens everything before a human ever
-            opens the file. Verified NGOs unlock monetary requests and instant 80G issuance.
+            Format and name checks run as you type. An admin must inspect the uploaded originals; reviewed NGOs can post monetary requests.
           </p>
         </Reveal>
 
@@ -339,12 +328,12 @@ export default function VerifyClient() {
                             ) : null}
                             <div className="flex-1 space-y-1.5">
                               <p className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.22em] text-saffron uppercase">
-                                <ScanSearch className="h-3.5 w-3.5" /> AI pre-screen
+                                <ScanSearch className="h-3.5 w-3.5" /> Automated format & name checks
                               </p>
                               <ScreenRow ok={screen?.formats.pan ?? null} label="PAN format" />
                               <ScreenRow ok={screen?.formats.darpan ?? null} label="Darpan format" />
                               <ScreenRow ok={screen?.formats.ifsc ?? null} label="IFSC format" />
-                              <ScreenRow ok={screen?.ocr_verified ?? null} label="OCR parameters found in documents" />
+                              <p className="text-[0.72rem] text-ink/55">Document OCR is not configured; an admin must inspect the uploaded originals.</p>
                               {screen && (
                                 <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.66rem] font-bold tracking-widest uppercase ${
                                   screen.risk_level === "LOW" ? "bg-leaf/12 text-leaf" : "bg-terra/12 text-terra"
@@ -495,7 +484,7 @@ function DocUploader({
       {doc?.done && (
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 flex items-center gap-1.5 text-[0.7rem] font-medium text-leaf">
           <BadgeCheck className="h-3.5 w-3.5" />
-          OCR read{panHint ? `: “${panHint}” detected inside document` : " complete"} — parameters cross-checked
+          Encrypted upload complete — original file is available for manual review
         </motion.p>
       )}
     </label>

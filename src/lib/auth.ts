@@ -23,7 +23,7 @@ const JWT_ISSUER = "lokahita";
 function secretKey(): Uint8Array {
   const secret = process.env.SESSION_JWT_SECRET;
   if (!secret && process.env.NODE_ENV === "production") {
-    console.warn("[auth] SESSION_JWT_SECRET is not set — using the built-in development secret.");
+    throw new Error("SESSION_JWT_SECRET must be configured in production");
   }
   return new TextEncoder().encode(secret ?? "lokahita-dev-jwt-secret-do-not-ship");
 }

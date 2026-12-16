@@ -53,7 +53,7 @@ const STEPS = [
     icon: BadgeCheck,
     num: "04",
     title: "Proof on record",
-    text: "Razorpay settles the money, an 80G receipt lands instantly, and the need only closes with invoices and geo-tagged photos.",
+    text: "A confirmed payment appears in the donor ledger, and an NGO can submit invoices and location-tagged proof before a need closes.",
   },
 ];
 

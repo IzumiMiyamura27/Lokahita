@@ -235,7 +235,7 @@ export default async function NeedDetailPage({ params }: { params: Promise<{ id:
                             {formatDate(d.confirmedAt ?? d.createdAt)} · fulfilled {d.units} {need.unit}{d.units === 1 ? "" : "s"}
                           </p>
                         </div>
-                        {d.is80gIssued && (
+                        {d.receiptNumber && (
                           <span className="font-mono rounded-full bg-marigold/12 px-2.5 py-1 text-[0.6rem] font-bold text-saffron">{d.receiptNumber}</span>
                         )}
                       </div>
@@ -270,7 +270,7 @@ export default async function NeedDetailPage({ params }: { params: Promise<{ id:
               </p>
               <ul className="mt-4 space-y-2.5 text-[0.76rem] text-foam/65">
                 <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> Payments settle via Razorpay orders, HMAC-verified server-side.</li>
-                <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> 80G receipts issue instantly when the NGO is verified.</li>
+                <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> A payment acknowledgement is available after a successful donation.</li>
                 <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> At 100%, the need cannot close without invoices + geo-tagged photos.</li>
               </ul>
             </div>

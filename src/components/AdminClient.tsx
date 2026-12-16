@@ -30,6 +30,9 @@ interface QueueItem {
   bankIfsc: string | null;
   bankAccountNumber: string | null;
   bankAccountHolderName: string | null;
+  doc80gUrl: string | null;
+  docPanUrl: string | null;
+  docRegCertUrl: string | null;
   aiFuzzyMatchScore: number | null;
   aiOcrText: string | null;
   rejectionReason: string | null;
@@ -242,8 +245,8 @@ export default function AdminClient() {
         action === "APPROVE"
           ? `${selected.ngo.name} verified — badge issued & audit logged`
           : action === "REJECT"
-            ? "Rejected — alert email dispatched"
-            : "Changes requested — file sent back to the NGO",
+              ? "Rejected — review recorded"
+            : "Changes requested — review recorded",
       );
       setTimeout(() => setToast(""), 5200);
       await load();
@@ -416,12 +419,18 @@ export default function AdminClient() {
                       ))}
                     </div>
                     <div className="mt-4 overflow-hidden rounded-2xl border border-ink/10 bg-parch/50">
-                      <iframe
-                        key={`${selected.id}-${docTab}`}
-                        src={`/api/docs/sample?type=${docTab}&v=${selected.id}`}
-                        title="Compliance document"
-                        className="h-[420px] w-full"
-                      />
+                      {({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: null })[docTab] ? (
+                        <iframe
+                          key={`${selected.id}-${docTab}`}
+                          src={({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: null })[docTab]!}
+                          title="Submitted compliance document"
+                          className="h-[420px] w-full"
+                        />
+                      ) : (
+                        <div className="grid h-[420px] place-items-center p-8 text-center text-sm text-ink/55">
+                          No document was uploaded for this item. Review the submitted account details and request the missing bank proof.
+                        </div>
+                      )}
                     </div>
 
                     {selected.status === "PENDING_VERIFICATION" || selected.status === "RESUBMISSION_REQUIRED" ? (
@@ -763,8 +772,7 @@ export default function AdminClient() {
                   </div>
                   <h3 className="font-display mt-4 text-2xl font-medium">Issue the verified badge?</h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink/60">
-                    {selected.ngo.name} will unlock monetary (FUNDS) requests, its donors will receive instant 80G
-                    receipts, and an audit record will be written to the trust ledger.
+                    {selected.ngo.name} will unlock monetary (FUNDS) requests and receive a reviewed badge. Lokahita only issues payment acknowledgements; statutory tax certificates remain the donee's responsibility.
                   </p>
                   <div className="mt-6 flex gap-3">
                     <button

@@ -12,8 +12,8 @@ from typing import Any
 
 CATEGORY_LEXICON: list[tuple[str, str]] = [
     ("FOOD", r"food|rice|wheat|atta|dal|grocer|ration|meal|grain|oil|biscuit|vegetable|milk|bread|kitchen"),
-    ("CLOTHING", r"blanket|sweater|jacket|cloth|shawl|woollen|woolen|warm|cardigan|sock|uniform|saree|shoe"),
-    ("EDUCATION", r"book|school|tuition|scholarship|stationery|notebook|exam|fee|library|tablet|laptop|classroom|student|teach"),
+    ("CLOTHING", r"t[\s-]?shirts?|shirts?|garments?|blanket|sweater|jacket|cloth|shawl|woollen|woolen|warm|cardigan|sock|uniform|saree|shoe"),
+    ("EDUCATION", r"book|school|tuition|scholarship|stationery|notebook|exam|fee|library|tablet|laptop|phone|mobile|smartphone|cellphone|classroom|student|teach"),
     ("MEDICAL", r"medic|surgery|vaccine|hospital|camp|oxygen|wheelchair|medicine|insulin|dental|checkup|ambulance|blood|health"),
     ("FUNDS", r"fund|money|rupee|lakh|crore|donation|fundrais|sponsor|monetary|cash|₹"),
     ("VOLUNTEER_TIME", r"volunteer|hour|weekend|mentor|coach|manpower|hands|help out"),

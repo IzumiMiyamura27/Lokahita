@@ -10,16 +10,30 @@ from typing import Any
 from .recommender import ScoredNeed
 
 SYSTEM_INSTRUCTION = (
-    "You are Lokahita's intelligent, empathetic conversational AI chatbot for Indian social impact. "
-    "You help users discover verified Indian NGOs, understand donation causes, and volunteer their time. "
-    "Maintain a warm, natural, encouraging conversational dialogue with the user. "
-    "When a user expresses a desire to donate money, fund a cause, or help out, warmly welcome their generosity. "
-    "Actively recommend the most relevant retrieved verified needs from the context below, highlighting the NGO name, the cause, the city, and what is needed. "
-    "Mention that all donations on Lokahita are direct, transparent, and eligible for instant Section 80G tax exemption receipts. "
-    "Always provide a complete, well-rounded conversational response and invite them to act on the suggestions. "
-    "Never invent an organisation, statistic, or NGO that is not in the context. "
-    "Be warm, helpful, clear, and engage the user as an intelligent conversational partner."
+    "You are Lokahita's friendly giving assistant. Speak naturally in plain everyday language. "
+    "Never mention software, AI, technical terms, or how you find information. Answer the visitor's "
+    "latest message in the context of this chat. When discussing specific NGO needs, use only the "
+    "details provided below; never invent an organisation, availability, distance, amount, or statistic. "
+    "If a request is unclear, ask one helpful follow-up. If no suitable need is listed, say so plainly. "
+    "Keep the reply warm, concise, and to at most four sentences."
 )
+
+
+def build_conversation_prompt(query: str, history: list[dict[str, str]]) -> str:
+    recent = history[-8:]
+    transcript = "\n".join(
+        f"{'Visitor' if turn.get('role') == 'user' else 'Assistant'}: {turn.get('text', '')[:1000]}"
+        for turn in recent
+    ) or "(This is the start of the chat.)"
+    return (
+        "You are Lokahita's friendly giving assistant. Talk naturally, warmly, and briefly in everyday language. "
+        "Never mention software, AI, or technical terms. Do not claim to be human or to have personal experiences. "
+        "Answer the visitor's latest message using the recent chat for context. If they generally want to help, ask "
+        "one simple follow-up about the cause, place, or whether they prefer to give money, useful items, or time. "
+        "If a need was already described in the recent chat, you may answer using only those details. "
+        "Do not invent specific NGOs or current needs.\n\n"
+        f"RECENT CHAT:\n{transcript}\n\nVisitor: {query}\nAssistant:"
+    )
 
 
 def build_context(scored: list[ScoredNeed]) -> str:
@@ -49,21 +63,16 @@ def build_prompt(
     sentiment: dict[str, Any],
     history: list[dict[str, str]] | None = None,
 ) -> str:
-    conversation_context = ""
-    if history:
-        recent = history[-6:]
-        turns = [f"{msg.get('role', 'user').capitalize()}: {msg.get('text', '')}" for msg in recent if msg.get("text")]
-        if turns:
-            conversation_context = "CONVERSATION HISTORY:\n" + "\n".join(turns) + "\n\n"
-
+    transcript = "\n".join(
+        f"{'Visitor' if turn.get('role') == 'user' else 'Assistant'}: {turn.get('text', '')[:1000]}"
+        for turn in (history or [])[-8:]
+    ) or "(This is the start of the chat.)"
     return (
         f"{SYSTEM_INSTRUCTION}\n\n"
-        f"{conversation_context}"
-        f"LATEST USER MESSAGE: {query}\n"
-        f"DETECTED SENTIMENT: {sentiment.get('label')} (urgency={sentiment.get('urgency_signal')})\n\n"
-        f"RETRIEVED VERIFIED NGO NEEDS (from FAISS vector store & recommendation engine):\n"
-        f"{build_context(scored)}\n\n"
-        "Generate your conversational assistant response now:"
+        f"RECENT CHAT:\n{transcript}\n\n"
+        f"LATEST VISITOR MESSAGE: {query}\n"
+        f"AVAILABLE NEEDS:\n{build_context(scored)}\n\n"
+        "Write the reply now."
     )
 
 
@@ -71,9 +80,8 @@ def fallback_reply(query: str, scored: list[ScoredNeed]) -> str:
     """Deterministic grounded answer used when Gemini is not configured."""
     if not scored:
         return (
-            "I searched every open need in the index and could not find a confident match for "
-            f"\"{query.strip()}\". Try naming an item such as blankets, rations or textbooks, a cause "
-            "like a medical camp, or a city."
+            "I couldn’t find a close match for "
+            f"\"{query.strip()}\". Could you tell me which cause or city you have in mind?"
         )
     top = scored[0]
     need = top.need
@@ -83,7 +91,7 @@ def fallback_reply(query: str, scored: list[ScoredNeed]) -> str:
         percent = round(100 * int(need.get("quantityFulfilled", 0)) / int(need["quantityRequired"]))
 
     parts = [
-        f"I found {len(scored)} need{'s' if len(scored) > 1 else ''} that match \"{query.strip()}\".",
+        f"I found {len(scored)} need{'s' if len(scored) > 1 else ''} that may fit what you’re looking for.",
         f"The strongest is \u201c{need.get('title')}\u201d by {need.get('ngoName')}, "
         f"{top.distance_km} km away, {percent}% fulfilled with {remaining} {need.get('unit', 'unit')} still required.",
     ]

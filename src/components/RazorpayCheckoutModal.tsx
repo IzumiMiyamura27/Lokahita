@@ -29,7 +29,68 @@ const UNIT_COST: Record<string, number> = { FOOD: 50, CLOTHING: 250, EDUCATION: 
 type Stage = "form" | "processing" | "success" | "direct_upi_success" | "failed";
 type PayMethod = "gateway" | "direct_upi";
 
-const STAGE_LABELS = ["Creating Razorpay order", "Capturing payment", "Verifying HMAC-SHA256 signature", "Issuing 80G receipt"];
+type RazorpayResult = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: { name?: string; email?: string };
+  handler: (response: RazorpayResult) => void;
+  modal?: { ondismiss?: () => void };
+  theme?: { color?: string };
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => { open: () => void };
+  }
+}
+
+function loadRazorpayCheckout(): Promise<void> {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    const script = existing ?? document.createElement("script");
+    script.onload = () => window.Razorpay ? resolve() : reject(new Error("Razorpay checkout failed to initialize"));
+    script.onerror = () => reject(new Error("Could not load Razorpay checkout"));
+    if (!existing) {
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  });
+}
+
+function openRazorpayCheckout(order: {
+  keyId: string;
+  amountInPaise: number;
+  currency: string;
+  orderId: string;
+  title: string;
+  donorName: string;
+}): Promise<RazorpayResult> {
+  return new Promise((resolve, reject) => {
+    if (!window.Razorpay) return reject(new Error("Razorpay checkout is unavailable"));
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amountInPaise,
+      currency: order.currency,
+      name: "Lokahita",
+      description: order.title,
+      order_id: order.orderId,
+      prefill: { name: order.donorName },
+      theme: { color: "#2e6b4f" },
+      handler: resolve,
+      modal: { ondismiss: () => reject(new Error("Payment was cancelled")) },
+    });
+    checkout.open();
+  });
+}
+
+const STAGE_LABELS = ["Creating payment order", "Capturing payment", "Verifying payment signature", "Recording donation receipt"];
 
 export default function RazorpayCheckoutModal({
   need,
@@ -109,11 +170,27 @@ export default function RazorpayCheckoutModal({
       await sleep(650);
       setStageTick(2);
 
-      if (!order.paymentId || !order.signature) throw new Error("Gateway did not return a payment handle");
+      let payment: { paymentId: string; signature: string };
+      if (order.demo) {
+        if (!order.paymentId || !order.signature) throw new Error("Demo payment handle was not returned");
+        payment = { paymentId: order.paymentId, signature: order.signature };
+      } else {
+        await loadRazorpayCheckout();
+        const captured = await openRazorpayCheckout({
+          keyId: order.keyId,
+          amountInPaise: order.amountInPaise,
+          currency: order.currency,
+          orderId: order.orderId,
+          title: need.title,
+          donorName,
+        });
+        if (captured.razorpay_order_id !== order.orderId) throw new Error("Payment order did not match the created order");
+        payment = { paymentId: captured.razorpay_payment_id, signature: captured.razorpay_signature };
+      }
       const verifyRes = await fetch("/api/donation/verify-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.orderId, paymentId: order.paymentId, signature: order.signature }),
+        body: JSON.stringify({ orderId: order.orderId, paymentId: payment.paymentId, signature: payment.signature }),
       });
       const verify = await verifyRes.json();
       if (!verifyRes.ok) throw new Error(verify.error ?? "Signature verification failed");
@@ -209,7 +286,7 @@ export default function RazorpayCheckoutModal({
                 </div>
                 <h4 className="font-display mt-4 text-[1.4rem] font-medium">Sign in to donate</h4>
                 <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink/60">
-                  Donations are tied to your account so your 80G receipts and giving ledger stay yours.
+                  Donations are tied to your account so your payment receipts and giving ledger stay yours.
                   Sign in, or create a free account in under a minute.
                 </p>
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
@@ -423,10 +500,10 @@ export default function RazorpayCheckoutModal({
                   {inr(effective)} reached {need.ngo?.name}. The progress bar just moved in real time.
                   {result.needStatus === "PROOF_PENDING" && " This need is now fully funded and awaiting utilization proof."}
                 </p>
-                {result.is80gIssued && result.receiptNumber ? (
+                {result.receiptNumber ? (
                   <div className="mt-5 rounded-2xl border border-marigold/40 bg-marigold/10 p-4">
                     <p className="flex items-center justify-center gap-2 text-[0.72rem] font-semibold tracking-widest text-saffron uppercase">
-                      <Receipt className="h-3.5 w-3.5" /> 80G tax receipt issued
+                      <Receipt className="h-3.5 w-3.5" /> Donation receipt recorded
                     </p>
                     <p className="font-mono mt-1 text-sm font-semibold text-ink">{result.receiptNumber}</p>
                     <a
@@ -435,12 +512,12 @@ export default function RazorpayCheckoutModal({
                       rel="noopener noreferrer"
                       className="mt-3 inline-flex items-center gap-2 rounded-full bg-marigold px-5 py-2.5 text-[0.8rem] font-semibold text-night transition-all hover:bg-marigold-2 hover:shadow-lift"
                     >
-                      <Download className="h-3.5 w-3.5" /> Download 80G PDF
+                      <Download className="h-3.5 w-3.5" /> Download payment receipt
                     </a>
                   </div>
                 ) : (
                   <p className="mt-5 rounded-xl bg-parch px-4 py-3 text-[0.74rem] text-ink/60">
-                    80G receipts activate once {need.ngo?.name} completes verification.
+                    This is a payment acknowledgement, not a tax certificate.
                   </p>
                 )}
                 <button onClick={onClose} className="mt-4 text-[0.78rem] font-semibold text-ink/50 underline underline-offset-4 hover:text-ink">

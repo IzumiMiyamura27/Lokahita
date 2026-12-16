@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "My giving",
-  description: "Your impact passport — every contribution, signature-verified, with FY 80G tax receipts.",
+  description: "Your giving ledger with payment acknowledgements and impact updates.",
 };
 
 export default function GivingPage() {

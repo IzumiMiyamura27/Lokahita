@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { auditLogs, needs, ngos } from "@/db/schema";
-import { primaryNgo } from "@/lib/demo";
-import { assertNeedTransition, isValidHttpUrl, WorkflowError } from "@/lib/workflow";
+import { getSessionUser } from "@/lib/auth";
+import { assertNeedTransition, WorkflowError } from "@/lib/workflow";
 import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
@@ -24,17 +24,28 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (invoices.length === 0 || photos.length === 0) {
     return Response.json({ error: "At least one invoice URL and one photo URL are required" }, { status: 422 });
   }
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "NGO") {
+    return Response.json({ error: "Sign in with an NGO account to submit proof", authRequired: true }, { status: 401 });
+  }
   for (const u of [...invoices, ...photos]) {
-    if (!isValidHttpUrl(u) && !u.startsWith("blob:")) {
+    if (!u.startsWith(`/api/documents/${sessionUser.id}/`)) {
       return Response.json({ error: `Invalid evidence URL: ${u.slice(0, 60)}` }, { status: 422 });
     }
+  }
+  const geotag = body?.geotag;
+  if (!geotag || !Number.isFinite(geotag.lat) || !Number.isFinite(geotag.lng) || Math.abs(geotag.lat) > 90 || Math.abs(geotag.lng) > 180) {
+    return Response.json({ error: "A valid current location is required with proof" }, { status: 422 });
   }
 
   try {
     const result = await db.transaction(async (tx) => {
-      const rows = await tx.select().from(needs).where(eq(needs.id, id)).limit(1);
-      const need = rows[0];
+      const rows = await tx.select({ need: needs, ngo: ngos }).from(needs)
+        .innerJoin(ngos, eq(needs.ngoId, ngos.id)).where(eq(needs.id, id)).limit(1);
+      const row = rows[0];
+      const need = row?.need;
       if (!need) throw new WorkflowError("Need not found", 404);
+      if (row.ngo.userId !== sessionUser.id) throw new WorkflowError("Only the owning NGO can submit proof", 403);
 
       // allow FULFILLED → PROOF_PENDING → CLOSED_VERIFIED in one submission when
       // the need reached 100% but the timer transition has not been recorded yet
@@ -65,7 +76,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         meta: {
           invoices: invoices.length,
           photos: photos.length,
-          geotag: body?.geotag ?? null,
+          geotag,
           utilization_report: {
             delivered: need.quantityFulfilled,
             of: need.quantityRequired,
@@ -77,11 +88,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return updated;
     });
 
-    const ngo = await primaryNgo();
     return Response.json({
       need: result,
       utilizationReport: {
-        ngo: ngo?.name ?? null,
+        ngo: sessionUser.name,
         delivered: result.quantityFulfilled,
         of: result.quantityRequired,
         unit: result.unit,

@@ -7,6 +7,7 @@ import { ArrowUpRight, RotateCcw, Send, X } from "lucide-react";
 import Link from "next/link";
 import { URGENCY_META, type Urgency } from "@/lib/constants";
 import { ProgressBar } from "./ui-bits";
+import type { SyntheticDemoNeed } from "@/lib/synthetic-demo-retrieval";
 
 interface MatchCard {
   id: string;
@@ -21,28 +22,39 @@ interface MatchCard {
   finalScore: number;
 }
 
-interface PipelineStage {
-  stage: string;
-  detail: string;
+interface PublicAidRequestCard {
+  id: string;
+  title: string;
+  location: string;
+  buyer_type: string;
+  request_type: string;
+  quantity_text: string;
+  details: string;
+  deadline: string;
+  status_at_snapshot: string;
+  snapshot_date: string;
+  source_url: string;
+  catalog_url: string;
 }
 
 interface Message {
   role: "user" | "assistant";
   text: string;
   matches?: MatchCard[];
-  pipeline?: PipelineStage[];
+  publicAidRequests?: PublicAidRequestCard[];
+  demoMatches?: SyntheticDemoNeed[];
 }
 
 const SUGGESTIONS = [
-  "Winter blankets near Mumbai",
-  "Teach kids this weekend",
-  "Medical camps I can fund",
-  "Urgent food needs in Delhi",
+  "I’d like to find blankets near Mumbai",
+  "Where can I volunteer as a teacher?",
+  "I want to support a health camp",
+  "Which food needs are urgent in Delhi?",
 ];
 
 const GREETING: Message = {
   role: "assistant",
-  text: "Namaste. I'm Lokahita's matching engine — I search a live semantic index of verified NGO needs using meaning, distance, urgency and your skills. What would you like to give today?",
+  text: "Hi, welcome to Lokahita! What kind of cause would you like to support? I can help you find ways to give or volunteer.",
 };
 
 export default function RagChatbotOverlay() {
@@ -94,16 +106,29 @@ export default function RagChatbotOverlay() {
       const res = await fetch("/api/ai/match-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          query, 
+        body: JSON.stringify({
+          query,
+          limit: 3,
           messages: newMessages.map((m) => ({ role: m.role, text: m.text })),
-          limit: 3 
+          conversation: messages.slice(-8).map(({ role, text, matches, demoMatches }) => ({
+            role,
+            text: [
+              text,
+              ...(matches ?? []).map((match) =>
+                `Need shown: ${match.title} from ${match.ngoName}, in ${match.locationCity}, ${match.urgency.toLowerCase()} urgency, ${match.remainingUnits} ${match.unit} remaining.`,
+              ),
+              ...(demoMatches ?? []).map((match) =>
+                `Fictional demo listing shown: ${match.needTitle} from ${match.ngoName} in ${match.city}. It is not a real NGO or request.`,
+              ),
+            ].join(" "),
+          })),
         }),
       });
+      if (!res.ok) throw new Error("Chat request failed");
       const data = await res.json();
-      setMessages((m) => [...m, { role: "assistant", text: data.reply, matches: data.matches, pipeline: data.pipeline }]);
+      setMessages((m) => [...m, { role: "assistant", text: data.reply, matches: data.matches, publicAidRequests: data.publicAidRequests, demoMatches: data.demoMatches }]);
     } catch {
-      setMessages((m) => [...m, { role: "assistant", text: "The index hiccuped for a moment — please try that again." }]);
+      setMessages((m) => [...m, { role: "assistant", text: "Sorry, I couldn’t get a reply just now. Please try again in a moment." }]);
     } finally {
       setBusy(false);
     }
@@ -148,13 +173,14 @@ export default function RagChatbotOverlay() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold">Ask Lokahita</p>
-                  <p className="text-[0.62rem] tracking-wider text-foam/50 uppercase">RAG · 384-dim vector index · live</p>
+                  <p className="text-[0.62rem] tracking-wider text-foam/50">Here to help you give with purpose</p>
                 </div>
               </div>
               <button
                 onClick={() => setMessages([GREETING])}
                 className="rounded-full p-2 text-foam/50 transition-colors hover:bg-foam/10 hover:text-foam"
-                title="Restart"
+                title="Start a new conversation"
+                aria-label="Start a new conversation"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -171,25 +197,6 @@ export default function RagChatbotOverlay() {
                       <div className="rounded-2xl rounded-bl-sm border border-ink/8 bg-paper px-4 py-3 text-[0.85rem] leading-relaxed text-ink/80 text-pretty">
                         {m.text}
                       </div>
-                      {m.pipeline && m.pipeline.length > 0 && (
-                        <details className="mt-2 rounded-xl border border-ink/8 bg-paper/70 px-3 py-2">
-                          <summary className="cursor-pointer text-[0.62rem] font-bold tracking-[0.18em] text-ink/40 uppercase">
-                            Retrieval pipeline · {m.pipeline.length} stages
-                          </summary>
-                          <ol className="mt-2 space-y-1.5">
-                            {m.pipeline.map((p, idx) => (
-                              <li key={p.stage} className="flex gap-2 text-[0.64rem] leading-snug text-ink/55">
-                                <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-marigold/20 text-[0.5rem] font-bold text-saffron">
-                                  {idx + 1}
-                                </span>
-                                <span>
-                                  <span className="font-semibold text-ink/75">{p.stage}</span> — {p.detail}
-                                </span>
-                              </li>
-                            ))}
-                          </ol>
-                        </details>
-                      )}
                       {m.matches && m.matches.length > 0 && (
                         <div className="mt-2.5 space-y-2">
                           {m.matches.map((card) => (
@@ -211,15 +218,50 @@ export default function RagChatbotOverlay() {
                               <div className="mt-2.5 flex items-center justify-between text-[0.64rem] text-ink/45">
                                 <span>
                                   {card.locationCity}
-                                  {card.distanceKm != null && ` · ${card.distanceKm.toFixed(0)} km`} · score {(card.finalScore * 100).toFixed(0)}
+                                  {card.distanceKm != null && ` · ${card.distanceKm.toFixed(0)} km away`}
                                 </span>
                                 <Link
                                   href={`/needs/${card.id}`}
                                   onClick={() => setOpen(false)}
                                   className="flex items-center gap-0.5 font-semibold text-saffron hover:text-night"
                                 >
-                                  Act <ArrowUpRight className="h-3 w-3" />
+                                  View need <ArrowUpRight className="h-3 w-3" />
                                 </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {m.demoMatches && m.demoMatches.length > 0 && (
+                        <div className="mt-2.5 space-y-2">
+                          {m.demoMatches.map((demo) => (
+                            <div key={demo.id} className="rounded-2xl border border-amber-500/40 bg-amber-50 p-3.5 shadow-card">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-[0.68rem] font-semibold text-ink/60">{demo.ngoName}</span>
+                                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[0.58rem] font-bold tracking-wide text-amber-950">FICTIONAL DEMO</span>
+                              </div>
+                              <p className="font-display mt-1 text-[0.95rem] leading-snug font-medium text-balance">{demo.needTitle}</p>
+                              <p className="mt-2 text-[0.68rem] leading-relaxed text-ink/70">{demo.description}</p>
+                              <p className="mt-2 text-[0.64rem] font-semibold text-amber-950">Sample only. This organisation and request do not exist.</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {m.publicAidRequests && m.publicAidRequests.length > 0 && (
+                        <div className="mt-2.5 space-y-2">
+                          {m.publicAidRequests.map((request) => (
+                            <div key={request.id} className="rounded-2xl border border-ink/10 bg-cream p-3.5 shadow-card">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-[0.68rem] font-semibold text-ink/50">{request.buyer_type} · {request.request_type}</span>
+                                <span className="rounded-full bg-marigold/20 px-2 py-0.5 text-[0.58rem] font-bold text-ink/70">{request.status_at_snapshot} when listed</span>
+                              </div>
+                              <p className="font-display mt-1 text-[0.95rem] leading-snug font-medium text-balance">{request.title} request</p>
+                              <p className="mt-1 text-[0.7rem] text-ink/60">{request.location}{request.quantity_text ? ` · ${request.quantity_text}` : ""}</p>
+                              {request.details && <p className="mt-1.5 text-[0.68rem] leading-relaxed text-ink/60">{request.details}</p>}
+                              <p className="mt-2 text-[0.62rem] text-ink/45">Public listing snapshot: {request.snapshot_date}{request.deadline ? ` · Deadline: ${request.deadline}` : ""}. Check the original listing for current status.</p>
+                              <div className="mt-2 flex gap-3 text-[0.68rem] font-semibold text-saffron">
+                                <a href={request.source_url} target="_blank" rel="noreferrer" className="hover:text-night">Original source ↗</a>
+                                <a href={request.catalog_url} target="_blank" rel="noreferrer" className="hover:text-night">Listing details ↗</a>
                               </div>
                             </div>
                           ))}

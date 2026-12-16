@@ -1,3 +1,4 @@
+import { getSessionUser } from "@/lib/auth";
 import { reconcilePaymentSuccess } from "@/lib/reconciliation";
 import { WorkflowError } from "@/lib/workflow";
 
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 /**
  * MODULE 3.3 — POST /api/donation/verify-payment
  * HMAC-SHA256 verification of `order_id|payment_id` → SUCCESS → quantity
- * roll-up on the need → 80G receipt issuance.
+ * roll-up on the need → ordinary donation acknowledgement.
  */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
@@ -20,6 +21,11 @@ export async function POST(req: Request) {
       { error: "orderId, paymentId and signature are required" },
       { status: 422 },
     );
+  }
+
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "DONOR") {
+    return Response.json({ error: "Sign in with the donating account to verify this payment", authRequired: true }, { status: 401 });
   }
 
   try {

@@ -14,9 +14,11 @@ import { extractNeedFromText } from "../lib/ai";
 import { embed, needEmbeddingText } from "../lib/embeddings";
 import { DEMO } from "../lib/constants";
 import { hashPassword } from "../lib/auth";
-import crypto from "crypto";
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Demo seed data is disabled in production");
+  }
   const check = await db.execute<{ count: number }>(sql`select count(*)::int as count from users`);
   const count = Number(check.rows?.[0]?.count ?? 0);
   if (count > 0) {
@@ -26,9 +28,10 @@ async function main() {
 
   console.log("Seeding Lokahita demo data…");
 
-  // Demo fixtures get an unguessable, unpublished password — they exist to
-  // populate the platform, never to be signed into by visitors.
-  const { salt: demoSalt, hash: demoHash } = hashPassword(crypto.randomBytes(24).toString("hex"));
+  // Local demo accounts need a documented login so the complete workflows can
+  // be exercised. Never seed these accounts into a production database.
+  const demoPassword = process.env.DEMO_ACCOUNT_PASSWORD ?? "Lokahita-Demo-2026!";
+  const { salt: demoSalt, hash: demoHash } = hashPassword(demoPassword);
   const auth = { passwordHash: demoHash, passwordSalt: demoSalt };
 
   /* Actors */
@@ -222,8 +225,8 @@ async function main() {
         razorpayOrderId: `order_seed${needIdx}${receiptSeq}`,
         razorpayPaymentId: `pay_seed${needIdx}${receiptSeq}`,
         razorpaySignature: "seeded-demo-signature",
-        receiptNumber: ngo.isVerified ? `80G/2026-2027/${String(receiptSeq).padStart(5, "0")}` : null,
-        is80gIssued: ngo.isVerified,
+        receiptNumber: `DONATION/2026-2027/${String(receiptSeq).padStart(5, "0")}`,
+        is80gIssued: false,
         donorName,
         donorPan,
         confirmedAt: new Date(Date.now() - daysAgo * 86_400_000),

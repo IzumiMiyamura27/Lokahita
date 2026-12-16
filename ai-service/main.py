@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 import uuid
 from pathlib import Path
@@ -36,10 +37,15 @@ if _LOCAL_ENV.exists():
 
 from fastapi import BackgroundTasks, FastAPI, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import Response as StarletteResponse
+
+# Use the project-local config for the standalone service; Docker environment
+# variables still take precedence because load_dotenv does not override them.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env.local")
 
 from pipeline import db as need_db
 from pipeline import embeddings, gemini, nlp, predictor, rag, recommender, sentiment, verification
@@ -279,12 +285,32 @@ def rehydrate() -> dict[str, Any]:
 class MatchSearchRequest(BaseModel):
     query: str = ""
     messages: list[dict[str, Any]] = Field(default_factory=list)
+    retrievalQuery: str = ""
+    requestedCity: str | None = None
     lat: float = 19.076
     lng: float = 72.8777
     skills: list[str] = Field(default_factory=list)
     category: str | None = None
     maxDistanceKm: float | None = None
     limit: int = 4
+    conversation: list[dict[str, str]] = Field(default_factory=list)
+    publicAidRequests: list[dict[str, Any]] = Field(default_factory=list)
+    donationType: str | None = None
+
+
+def infer_need_category(query: str) -> str | None:
+    rules = [
+        ("CLOTHING", r"\b(t[\s-]?shirts?|shirts?|clothes|clothing|garments?|blankets?|sweaters?|jackets?|uniforms?|sarees?|socks?|shoes?)\b"),
+        ("FOOD", r"\b(food|rice|wheat|atta|dal|ration|meal|grain|groceries|milk|bread)\b"),
+        ("EDUCATION", r"\b(books?|school|tuition|education|tablets?|laptops?|phones?|mobile phones?|smartphones?|cellphones?|stationery|notebook|teacher|teaching)\b"),
+        ("MEDICAL", r"\b(medical|medicine|hospital|health|wheelchairs?|vaccine|surgery|clinic|doctor)\b"),
+        ("FUNDS", r"\b(funds?|money|cash|rupees?|₹)\b"),
+        ("VOLUNTEER_TIME", r"\b(volunteer|volunteering|volunteer hours)\b"),
+    ]
+    for category, pattern in rules:
+        if re.search(pattern, query, re.IGNORECASE):
+            return category
+    return None
 
 
 class ExtractRequest(BaseModel):
@@ -514,49 +540,81 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     def record(name: str, detail: str, **extra: Any) -> None:
         stages.append({"stage": name, "detail": detail, **extra})
 
-    query = (payload.query or "").strip()
-    q_lower = query.lower()
-    greetings = {"hi", "hello", "hey", "namaste", "namaskar", "good morning", "good evening", "who are you", "what are you", "help", "sup", "wassup"}
-    is_greeting = q_lower in greetings or any(q_lower.startswith(g + " ") for g in ["hi", "hello", "hey", "namaste"])
-    is_faq = any(p in q_lower for p in ["how does lokahita work", "what is 80g", "what is lokahita", "how to verify", "tell me about lokahita"])
+    query = (payload.query or "").strip()[:2000]
+    retrieval_query = (payload.retrievalQuery or query).strip()[:2000]
+    requested_category = payload.category or infer_need_category(retrieval_query)
 
-    if is_greeting or is_faq:
-        if is_greeting:
-            prompt = (
-                f'The user greeted you with: "{query}". Reply warmly and conversationally in 1-2 friendly sentences as '
-                'Lokahita\'s social impact AI chatbot. Introduce yourself and ask how you can help them support causes or find NGOs today. '
-                'Do not recommend specific needs or organizations yet.'
-            )
-            reply = gemini.generate(prompt) or (
-                "Namaste! I'm Lokahita's AI impact assistant. I can help you discover verified local causes, "
-                "explain 80G tax benefits, or find volunteering opportunities. How can I help you today?"
-            )
+    if re.search(r"\b(account|sign.?up|register|log ?in|sign ?in|password)\b", query, re.IGNORECASE):
+        if re.search(r"\b(create|make|new|register|sign.?up)\b", query, re.IGNORECASE):
+            reply = "To make an account, choose Create account in the site menu. Choose Donor if you want to give or volunteer, or NGO if you represent an organisation. Add your name and email, then set a password. If you already registered, choose Sign in instead. If something goes wrong, tell me the message on the screen—please don’t share your password."
         else:
-            prompt = (
-                f'The user asked: "{query}". Answer conversationally and clearly in 2-3 sentences as Lokahita\'s assistant. '
-                'Explain how Lokahita works with verified NGOs, 0% fee direct donations, instant 80G receipts, and post-fulfillment proof. '
-                'Invite them to search for a cause.'
+            reply = "Choose Sign in from the site menu. If you’re trying to make a new account, choose Create account instead. Tell me what message you see if it still won’t let you in, but please don’t share your password."
+        return {"reply": reply, "matches": [], "sentiment": sentiment.analyse(query).as_dict(), "pipeline": [], "meta": {"mode": "account-help", "candidates": 0}}
+
+    search_terms = re.compile(
+        r"\b(food|rice|wheat|atta|dal|ration|meal|grain|t[\s-]?shirts?|clothes|clothing|garments?|blankets?|sweaters?|jackets?|uniforms?|sarees?|socks?|shoes?|books?|school|tuition|education|tablets?|laptops?|phones?|mobile|smartphones?|cellphones?|medical|medicine|hospital|health|wheelchairs?|funds?|money|rupees?|teacher|teaching|shelter|mumbai|delhi|bengaluru|bangalore|pune|chennai|kolkata|hyderabad|jaipur|andheri|bandra|dharavi|saket|rohini|koramangala|okhla)\b",
+        re.IGNORECASE,
+    )
+    listing_request = re.search(r"\b(find|show|search|list|browse|recommend|match)\b", query, re.IGNORECASE) and re.search(
+        r"\b(needs?|ngos?|organisations?|organizations?|causes?|ways to help|volunteer\w*)\b", query, re.IGNORECASE
+    )
+    history = [
+        {"role": turn.get("role", "user"), "text": turn.get("text", "")[:1000]}
+        for turn in payload.conversation[-8:]
+        if turn.get("role") in {"user", "assistant"}
+    ]
+    if not history and payload.messages:
+        history = [
+            {"role": str(m.get("role", "user")), "text": str(m.get("text", ""))[:1000]}
+            for m in payload.messages[-8:]
+            if m.get("text")
+        ]
+    public_records = payload.publicAidRequests[:3]
+    public_context = "\n".join(
+        f"[{i}] ID {item.get('id')}; {item.get('title')}; {item.get('buyer_type')} {item.get('request_type')}; "
+        f"{item.get('location')}, {item.get('country')}; quantity {item.get('quantity_text') or item.get('quantity') or 'not stated'}; "
+        f"details: {item.get('details') or 'not stated'}; status at {item.get('snapshot_date')}: {item.get('status_at_snapshot')}; "
+        f"deadline: {item.get('deadline') or 'not stated'}; source: {item.get('source_url')}"
+        for i, item in enumerate(public_records, start=1)
+    ) or "No public aid-request records matched this message."
+    if not search_terms.search(retrieval_query) and not listing_request:
+        conversation_prompt = rag.build_conversation_prompt(query, history)
+        if public_records:
+            conversation_prompt += (
+                "\n\nPUBLIC AID REQUEST LISTINGS (procurement/tender records, not verified charity donation appeals; "
+                "the status may have changed):\n" + public_context +
+                "\nUse only these facts and include an original source link when relevant."
             )
-            reply = gemini.generate(prompt) or (
-                "Lokahita connects you directly with verified Indian NGOs. All donations are trackable, direct, "
-                "and eligible for instant Section 80G tax exemption receipts. Try searching for causes like 'blankets in Mumbai' or 'food relief in Delhi'!"
-            )
+        reply = gemini.generate(conversation_prompt)
+        jargon = re.search(r"\b(RAG|API|AI|embedding|vector|pipeline|cosine|database|retrieval|ranking|algorithm|language model|semantic search|index)\b", reply or "", re.IGNORECASE)
+        normalized = query.lower().rstrip(" !?.\t\r\n")
+        if re.fullmatch(r"(hi|hello|hey|hiya|good\s+(morning|afternoon|evening))", normalized):
+            fallback = "Hi! Good to have you here. What kind of cause would you like to support?"
+        elif re.search(r"\b(thanks|thank you)\b", normalized):
+            fallback = "You’re very welcome! Is there anything else you’d like help with?"
+        elif re.search(r"\bhow are you\b", normalized):
+            fallback = "I’m doing well, thanks for asking! How can I help you today?"
+        elif re.search(r"\b(who are you|what can you do|help)\b", normalized):
+            fallback = "I’m Lokahita’s giving assistant. I can help you find a cause to support or a way to volunteer. What are you interested in?"
+        else:
+            fallback = "I’m here to help. Tell me a little about what you’re looking for, and we’ll take it from there."
         return {
-            "reply": reply,
+            "reply": reply if reply and not jargon else fallback,
             "matches": [],
-            "sentiment": {"label": "POSITIVE", "score": 0.9, "urgency_signal": 0.2},
-            "pipeline": [
-                {"stage": "Intent Detection", "detail": "Conversational greeting" if is_greeting else "Platform FAQ"},
-                {"stage": "Conversational AI", "detail": "Direct assistant response"}
-            ],
+            "publicAidRequests": public_records,
+            "sentiment": sentiment.analyse(query).as_dict(),
+            "pipeline": [],
             "meta": {
-                "latency_ms": round((time.perf_counter() - started) * 1000, 2),
-                "mode": "conversational",
-            }
+                "embeddingDim": embeddings.EMBEDDING_DIM,
+                "vectorBackend": STORE.backend,
+                "indexedNeeds": len(STORE),
+                "latencyMs": round((time.perf_counter() - started) * 1000, 2),
+                "mode": "conversation",
+            },
         }
 
     # 1 — NLP: understand the request
-    understanding = nlp.analyse(query)
+    understanding = nlp.analyse(retrieval_query)
     record("NLP", f"intent={understanding.category}, place={understanding.location}",
            keywords=understanding.keywords[:6])
 
@@ -565,7 +623,7 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     record("Sentiment AI", f"{mood.label} (urgency={mood.urgency_signal})", **mood.as_dict())
 
     # 3 — Sentence Transformer: text -> embedding
-    vector = embeddings.encode(query or "open needs near me")
+    vector = embeddings.encode(retrieval_query or "open needs near me")
     record("Sentence Transformer", f"{embeddings.EMBEDDING_DIM}-dim embedding",
            model=embeddings.MODEL_NAME)
 
@@ -585,7 +643,8 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     # Optional hard filters from the caller
     filtered = [
         (need, score) for need, score in candidates
-        if (not payload.category or need.get("category") == payload.category)
+        if (not requested_category or need.get("category") == requested_category)
+        and (not payload.requestedCity or payload.requestedCity.casefold() in str(need.get("locationCity", "")).casefold())
     ]
 
     # 6 — Recommendation engine: rank by need
@@ -605,25 +664,78 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     # 7 — Retrieve NGO information (already carried on each payload)
     record("Retrieve NGO Info", f"attached organisation context for {len(ranked)} needs")
 
-    # 8 — RAG: build the grounded prompt with multi-turn conversation memory
-    history_turns = [
-        {"role": str(m.get("role", "user")), "text": str(m.get("text", ""))}
-        for m in (payload.messages or [])
-        if m.get("text")
-    ]
-    prompt = rag.build_prompt(query or "open needs near me", ranked, mood.as_dict(), history=history_turns)
-    record("RAG", f"prompt built with {len(ranked)} grounded sources and {len(history_turns)} history turns", prompt_chars=len(prompt))
+    # 8 — RAG: build the grounded prompt
+    prompt = rag.build_prompt(query or "open needs near me", ranked, mood.as_dict(), history)
+    if payload.donationType:
+        prompt += (
+            f"\n\nVISITOR'S LIKELY OFFER: {payload.donationType} for {requested_category or 'a cause'}. "
+            "Treat this as a helpful guess, not a confirmed commitment. If item, amount, skill, or city is unclear, ask one short follow-up."
+        )
+    if public_records:
+        prompt += (
+            "\n\nPUBLIC AID REQUEST LISTINGS (separate from verified NGO needs; procurement/tender records that may be outdated):\n"
+            + public_context +
+            "\nWhen relevant, explain this distinction plainly, cite the source URL, and never imply that a listing is an active charitable donation opportunity."
+        )
+    record("RAG", f"prompt built with {len(ranked)} grounded sources and {len(history)} history turns", prompt_chars=len(prompt))
 
     # 9 — Gemini LLM: natural-language reply
-    reply = gemini.generate(prompt)
-    if reply:
+    asks_for_shirts = bool(re.search(r"\b(t[\s-]?shirts?|shirts?)\b", retrieval_query, re.IGNORECASE))
+    asks_for_phones = bool(re.search(r"\b(phones?|mobiles?|smartphones?|cellphones?)\b", retrieval_query, re.IGNORECASE))
+    exact_shirt_need = any(
+        re.search(r"\b(t[\s-]?shirts?|shirts?)\b", f"{item.need.get('title', '')} {item.need.get('rawText', '')}", re.IGNORECASE)
+        for item in ranked
+    )
+    exact_phone_need = any(
+        re.search(r"\b(phones?|mobiles?|smartphones?|cellphones?)\b", f"{item.need.get('title', '')} {item.need.get('rawText', '')}", re.IGNORECASE)
+        for item in ranked
+    )
+    related_clothing_only = asks_for_shirts and not exact_shirt_need
+    related_phone_only = asks_for_phones and not exact_phone_need
+    related_device_needs = [
+        item for item in ranked
+        if re.search(r"\b(tablets?|laptops?|computers?|phones?|mobiles?|smartphones?)\b", f"{item.need.get('title', '')} {item.need.get('rawText', '')}", re.IGNORECASE)
+    ]
+    reply = None if related_clothing_only or related_phone_only else gemini.generate(prompt)
+    if related_clothing_only:
+        if ranked:
+            first_need = ranked[0].need
+            reply = (
+                "I couldn’t find an open request specifically for shirts. I did find a related clothing request "
+                f"from {first_need.get('ngoName', 'an organisation')}: “{first_need.get('title', 'a clothing need')}”. "
+                "Please check with the organisation first to confirm they can accept shirts."
+            )
+        else:
+            reply = "I couldn’t find an open request specifically for shirts right now. Would you like me to show related clothing needs, such as blankets or uniforms?"
+    elif related_phone_only:
+        if related_device_needs:
+            first_need = related_device_needs[0].need
+            reply = (
+                "I couldn’t find an open request specifically for phones. I did find a related digital-learning request "
+                f"for ‘{first_need.get('title')}’ from {first_need.get('ngoName')}. Please check with them before donating, "
+                "since this listing does not say they accept phones."
+            )
+        else:
+            reply = (
+                "I couldn’t find an open request specifically for phones right now. I can look for a request in your city, "
+                "or check related learning devices such as tablets and laptops. Are the phones new or used?"
+            )
+    if related_clothing_only or related_phone_only:
+        record("Conversation", "explained that available clothing needs are for related items")
+    elif reply:
         record("Gemini LLM", "reply generated by gemini", model=gemini.MODEL_NAME)
     else:
-        reply = rag.fallback_reply(query or "open needs near me", ranked)
+        reply = (
+            f"I can help look for {str(requested_category or 'giving').lower().replace('_', ' ')} needs. "
+            "I don’t see a matching open request right now. Which city should I check, or would you like help with a different kind of giving?"
+            if not ranked and payload.donationType
+            else rag.fallback_reply(query or "open needs near me", ranked)
+        )
         record("Gemini LLM", "api key absent — grounded deterministic reply used")
 
     matches = []
-    for item in ranked:
+    display_ranked = related_device_needs if asks_for_phones and not exact_phone_need else ranked
+    for item in display_ranked:
         need = item.need
         required = int(need.get("quantityRequired", 0) or 0)
         fulfilled = int(need.get("quantityFulfilled", 0) or 0)
@@ -645,6 +757,7 @@ def match_search(payload: MatchSearchRequest) -> dict[str, Any]:
     return {
         "reply": reply,
         "matches": matches,
+        "publicAidRequests": public_records,
         "sentiment": mood.as_dict(),
         "pipeline": stages,
         "meta": {

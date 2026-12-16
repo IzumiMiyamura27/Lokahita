@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { ngoVerifications, ngos } from "@/db/schema";
+import { getSessionUser } from "@/lib/auth";
 import { generateSampleDocument } from "@/lib/pdf";
 import { eq } from "drizzle-orm";
 
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
  * annotation strip reflecting what the AI pass extracted.
  */
 export async function GET(req: Request) {
+  const user = await getSessionUser();
+  if (!user || user.role !== "ADMIN") return Response.json({ error: "Operations access required" }, { status: 403 });
   const url = new URL(req.url);
   const typeParam = url.searchParams.get("type") ?? "80g";
   const type = (["80g", "pan", "reg", "cheque"].includes(typeParam) ? typeParam : "80g") as

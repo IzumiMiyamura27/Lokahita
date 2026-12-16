@@ -28,8 +28,8 @@ export const metadata: Metadata = {
     template: "%s | Lokahita",
   },
   description:
-    "Discover verified NGO needs, donate securely, receive 80G receipts and follow every contribution through proof-backed closure.",
-  keywords: ["verified NGOs", "donations India", "80G receipt", "volunteer matching", "social impact"],
+    "Discover reviewed NGO needs, donate securely, keep payment receipts and follow contributions through proof-backed closure.",
+  keywords: ["NGO needs", "donations India", "payment receipt", "volunteer matching", "social impact"],
   authors: [{ name: "Lokahita Foundation" }],
   creator: "Lokahita Foundation",
   publisher: "Lokahita Foundation",
@@ -44,13 +44,13 @@ export const metadata: Metadata = {
     locale: "en_IN",
     siteName: "Lokahita",
     title: "Lokahita | Verified Giving With Proof",
-    description: "Verified NGO needs, secure donations, 80G receipts and proof-backed closure.",
+    description: "Reviewed NGO needs, secure donations, payment receipts and proof-backed closure.",
     url: "/",
   },
   twitter: {
     card: "summary",
     title: "Lokahita | Verified Giving With Proof",
-    description: "Verified NGO needs, secure donations, 80G receipts and proof-backed closure.",
+    description: "Reviewed NGO needs, secure donations, payment receipts and proof-backed closure.",
   },
   robots: { index: true, follow: true },
 };

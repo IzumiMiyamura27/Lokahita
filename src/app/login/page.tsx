@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Access your Lokahita giving ledger, matched needs and 80G receipts.",
+  description: "Access your Lokahita giving ledger, matched needs and payment receipts.",
 };
 
 export default function LoginPage() {

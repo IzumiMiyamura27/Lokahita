@@ -74,9 +74,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         entityId: id,
         meta: {
           reason: body?.reason ?? null,
-          ...(action === "REJECT" || action === "REQUEST_RESUBMISSION"
-            ? { alert_email: `dispatched to compliance@${verification.ngoId.slice(0, 8)}.ngo` }
-            : {}),
         },
       });
 

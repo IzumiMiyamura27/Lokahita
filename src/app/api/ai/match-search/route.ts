@@ -1,37 +1,64 @@
 import { db } from "@/db";
 import { needs, ngos } from "@/db/schema";
 import { geminiPolish, synthesizeAnswer, type RagMatchCard } from "@/lib/ai";
-import { DEFAULT_LOCATION, type NeedCategory, type Urgency } from "@/lib/constants";
+import { CITIES, DEFAULT_LOCATION, type NeedCategory, type Urgency } from "@/lib/constants";
 import { FALLBACK_NEEDS_CATALOG } from "@/lib/demo-needs";
 import { embed } from "@/lib/embeddings";
 import { haversineKm, multiSignalScore } from "@/lib/matching";
 import { pct } from "@/lib/format";
 import { analyseSentiment, callAiService, remoteAiEnabled, stage, type PipelineStage } from "@/lib/pipeline";
 import { and, eq, inArray } from "drizzle-orm";
+import { formatPublicAidContext, retrievePublicAidRequests } from "@/lib/public-aid-retrieval";
+import { classifyDonationIntent } from "@/lib/donation-intent-dataset";
+import { retrieveSyntheticDemoNeeds } from "@/lib/synthetic-demo-retrieval";
 
 export const dynamic = "force-dynamic";
 
-function detectQueryIntent(query: string): { isConversational: boolean; type: "greeting" | "platform" | null } {
-  const q = query.trim().toLowerCase();
-  const greetings = ["hi", "hello", "hey", "namaste", "namaskar", "good morning", "good evening", "good afternoon", "who are you", "what are you", "help", "wassup", "sup"];
-  if (greetings.includes(q) || /^(hi|hello|hey|namaste|greetings)\b/i.test(q)) {
-    return { isConversational: true, type: "greeting" };
-  }
-  const platformQuestions = [
-    /how (does|do) (lokahita|this|it) work/i,
-    /what is lokahita/i,
-    /what is (section )?80g/i,
-    /tax (receipt|benefit|deduction|exemption)/i,
-    /how (can|do) i donate/i,
-    /how (are|do you verify) ngos/i,
-    /how to verify/i,
-    /who made (you|lokahita)/i,
-    /tell me about (lokahita|this platform)/i,
-  ];
-  if (platformQuestions.some((rx) => rx.test(q))) {
-    return { isConversational: true, type: "platform" };
-  }
-  return { isConversational: false, type: null };
+type ConversationTurn = { role: "user" | "assistant"; text: string };
+
+function inferNeedCategory(query: string): NeedCategory | null {
+  if (/\b(t[\s-]?shirts?|shirts?|clothes|clothing|garments?|blankets?|sweaters?|jackets?|uniforms?|sarees?|socks?|shoes?)\b/i.test(query)) return "CLOTHING";
+  if (/\b(food|rice|wheat|atta|dal|ration|meal|grain|groceries|milk|bread)\b/i.test(query)) return "FOOD";
+  if (/\b(book|books|school|tuition|education|tablet|laptop|stationery|notebook|teacher|teaching)\b/i.test(query)) return "EDUCATION";
+  if (/\b(medical|medicine|hospital|health|wheelchair|vaccine|surgery|clinic|doctor)\b/i.test(query)) return "MEDICAL";
+  if (/\b(funds?|money|cash|rupees?|₹)\b/i.test(query)) return "FUNDS";
+  if (/\b(volunteer|volunteering|volunteer hours)\b/i.test(query)) return "VOLUNTEER_TIME";
+  return classifyDonationIntent(query)?.category ?? null;
+}
+
+function isNeedSearch(query: string): boolean {
+  const hasCauseOrPlace = /\b(food|rice|wheat|atta|dal|ration|meal|grain|t[\s-]?shirts?|clothes|clothing|garments?|blankets?|sweaters?|jackets?|uniforms?|sarees?|socks?|shoes?|books?|school|tuition|education|tablets?|medical|medicine|hospital|health|wheelchairs?|funds?|money|rupees?|teacher|teaching|shelter|mumbai|delhi|bengaluru|bangalore|pune|chennai|kolkata|hyderabad|jaipur|andheri|bandra|dharavi|saket|rohini|koramangala|okhla)\b/i.test(query);
+  const asksForListings = /\b(find|show|search|list|browse|recommend|match)\b/i.test(query)
+    && /\b(needs?|ngos?|organisations?|organizations?|causes?|ways to help|volunteer\w*)\b/i.test(query);
+  return hasCauseOrPlace || asksForListings || classifyDonationIntent(query) !== null;
+}
+
+function isPublicTenderSearch(query: string): boolean {
+  return /\b(tenders?|procurement|government bid|public aid requests?|aid-kit requests?)\b/i.test(query);
+}
+
+function isDonationOffer(query: string): boolean {
+  return /\b(donate|donation|donating|give away|offer(?:ing)?|contribute)\b/i.test(query)
+    || /\b(i have|i've got|i can give|i can provide)\b/i.test(query);
+}
+
+function cityMentioned(query: string): string | null {
+  return CITIES.find(({ name, localities }) =>
+    [name, ...localities].some((place) => new RegExp(`\\b${place}\\b`, "i").test(query)),
+  )?.name ?? null;
+}
+
+function isLocationOnlyMessage(query: string): boolean {
+  const clean = query.toLowerCase().replace(/[,.!?]/g, "").trim().replace(/^(in|near|at)\s+/, "");
+  return CITIES.some(({ name, localities }) => [name, ...localities].some((place) => place.toLowerCase() === clean));
+}
+
+function formatConversation(turns: ConversationTurn[]): string {
+  return turns.slice(-8).map((turn) => `${turn.role === "user" ? "Visitor" : "Assistant"}: ${turn.text}`).join("\n");
+}
+
+function buildConversationPrompt(query: string, turns: ConversationTurn[]): string {
+  return `You are Lokahita's friendly giving assistant. Talk like a thoughtful, warm person: natural, brief, and easy to understand. Never mention software, AI, search systems, or technical terms. Do not claim to be human or to have personal experiences. Answer the visitor's latest message in context. If they are generally asking how to help, ask one simple follow-up about the cause, place, or whether they prefer to give goods, money, or time. If a need was already described in the recent chat, you may answer using only those details. Do not invent specific NGOs or current needs.\n\nRECENT CHAT:\n${formatConversation(turns) || "(This is the start of the chat.)"}\nVisitor: ${query}\nAssistant:`;
 }
 
 /**
@@ -54,38 +81,105 @@ export async function POST(req: Request) {
     category?: NeedCategory | null;
     maxDistanceKm?: number | null;
     limit?: number;
+    conversation?: Array<{ role?: string; text?: string }>;
   } | null;
 
-  const query = body?.query?.trim() ?? "";
+  const query = (body?.query ?? "").trim().slice(0, 2000);
   const conversationHistory = Array.isArray(body?.messages) ? body!.messages : [];
-  const lat = typeof body?.lat === "number" ? body.lat : DEFAULT_LOCATION.lat;
-  const lng = typeof body?.lng === "number" ? body.lng : DEFAULT_LOCATION.lng;
   const userSkills = Array.isArray(body?.skills) ? (body!.skills as string[]) : [];
   const limit = Math.min(12, body?.limit ?? 4);
+  const conversation = Array.isArray(body?.conversation)
+    ? body.conversation
+        .filter((turn): turn is { role: "user" | "assistant"; text: string } =>
+          (turn.role === "user" || turn.role === "assistant") && typeof turn.text === "string")
+        .map((turn) => ({ ...turn, text: turn.text.slice(0, 1000) }))
+        .slice(-8)
+    : [];
+  const previousUserMessage = [...conversation].reverse().find((turn) => turn.role === "user")?.text ?? "";
+  const locationFollowUp = isLocationOnlyMessage(query) && isNeedSearch(previousUserMessage);
+  const retrievalQuery = locationFollowUp ? `${previousUserMessage} ${query}` : query;
+  const donationIntent = classifyDonationIntent(retrievalQuery);
+  const demoDataEnabled = process.env.NODE_ENV !== "production" && process.env.DEMO_NGO_DATA !== "false";
+  const requestedCategory = body?.category ?? inferNeedCategory(retrievalQuery);
+  const requestedCity = cityMentioned(query) ?? cityMentioned(retrievalQuery);
+  const queryCity = CITIES.find(({ name }) => name === requestedCity);
+  const lat = queryCity?.lat ?? (typeof body?.lat === "number" ? body.lat : DEFAULT_LOCATION.lat);
+  const lng = queryCity?.lng ?? (typeof body?.lng === "number" ? body.lng : DEFAULT_LOCATION.lng);
+  // RescueCatalog contains public procurement notices, not NGO donation appeals.
+  // Keep it out of ordinary giving suggestions unless the visitor asks about tenders.
+  const publicAidRequests = isPublicTenderSearch(retrievalQuery)
+    ? retrievePublicAidRequests(retrievalQuery, 3)
+    : [];
+  const publicAidContext = formatPublicAidContext(publicAidRequests);
+  const demoMatches = demoDataEnabled && isNeedSearch(retrievalQuery)
+    && !isPublicTenderSearch(retrievalQuery)
+    ? retrieveSyntheticDemoNeeds(retrievalQuery, 3)
+    : [];
 
-  // Check if this is a conversational greeting or platform FAQ
-  const intent = detectQueryIntent(query);
-  if (intent.isConversational) {
-    let reply = "";
-    if (intent.type === "greeting") {
-      const prompt = `You are Lokahita's intelligent social impact AI chatbot. The user said: "${query}". Reply warmly and conversationally in 1-2 friendly sentences. Introduce yourself as Lokahita's giving assistant and ask how you can help them support causes or find verified NGOs today. Do not mention specific needs or organizations yet.`;
-      const geminiReply = await geminiPolish(prompt);
-      reply = geminiReply ?? "Namaste! I'm Lokahita's AI impact assistant. I can help you discover verified local causes, explain 80G tax deductions, or find volunteering opportunities. How can I help you today?";
-    } else {
-      const prompt = `You are Lokahita's knowledgeable social impact assistant. The user asked: "${query}". Answer conversationally and clearly in 2-3 sentences. Explain Lokahita's verified NGO transparent giving model (verified PAN/Darpan, instant Section 80G receipts, 0% fee Direct UPI, and mandatory post-fulfillment proof of utilization). Invite them to ask about specific causes or locations.`;
-      const geminiReply = await geminiPolish(prompt);
-      reply = geminiReply ?? "Lokahita connects you directly with verified Indian NGOs. All donations are trackable, direct, and eligible for instant Section 80G tax exemption receipts. NGOs are required to upload proof of utilization before closing a campaign. Try asking for causes like 'blankets in Mumbai' or 'food relief in Delhi'!";
-    }
+  if (/\b(account|sign.?up|register|log ?in|sign ?in|password)\b/i.test(query)) {
+    const reply = /\b(create|make|new|register|sign.?up)\b/i.test(query)
+      ? "To make an account, choose Create account in the site menu. Choose Donor if you want to give or volunteer, or NGO if you represent an organisation. Add your name and email, then set a password. If you already registered, choose Sign in instead. If something goes wrong, tell me the message on the screen—please don’t share your password."
+      : "Choose Sign in from the site menu. If you’re trying to make a new account, choose Create account instead. Tell me what message you see if it still won’t let you in, but please don’t share your password.";
+    return Response.json({ reply, matches: [], publicAidRequests: [], sentiment: analyseSentiment(query), meta: { mode: "account-help", candidates: 0 } });
+  }
 
+  const priorUnknownOffer = conversation.some((turn) =>
+    turn.role === "user" && isDonationOffer(turn.text) && !classifyDonationIntent(turn.text),
+  );
+  const unknownDonationFollowUp = (isDonationOffer(query) && !donationIntent)
+    || (priorUnknownOffer && isLocationOnlyMessage(query));
+  if (unknownDonationFollowUp) {
+    const knownCity = cityMentioned(query);
+    const prompt =
+      `You are Lokahita's warm, plain-language giving assistant. The visitor is offering an item or help type that does not match the app's current donation categories. ` +
+      `Acknowledge what they offered using recent chat context. Do not invent NGOs, open requests, or acceptance of the item. ` +
+      `If they have not said their city, ask for it. If they already gave the city, say you cannot confirm a matching open request yet and ask one helpful question, such as whether the item is new or used, or whether they want to check a related category. ` +
+      `Keep it brief and conversational.\n\nRECENT CHAT:\n${formatConversation(conversation) || "(This is the start of the chat.)"}\nVisitor: ${query}\nAssistant:`;
+    const generated = await geminiPolish(prompt);
+    const fallback = priorUnknownOffer && knownCity
+      ? `Thanks, I’ll use ${knownCity}. I can’t confirm an open request for the item you mentioned yet. Would you like me to check a related category?`
+      : priorUnknownOffer
+        ? "Thanks, I understand. I can’t confirm a matching open request for that item yet. Is there another detail you can share?"
+        : knownCity
+          ? `Thanks for offering that. I can’t confirm an open request for it in ${knownCity} yet. Is the item new or used?`
+          : "Thanks for offering that. I can check whether there’s a suitable request, but I can’t confirm one yet. Which city should I look in?";
     return Response.json({
-      reply,
+      reply: generated || fallback,
       matches: [],
-      sentiment: { label: "POSITIVE", score: 0.9, urgency_signal: 0.2 },
-      pipeline: [
-        stage("Intent Detection", intent.type === "greeting" ? "Conversational greeting" : "Platform FAQ"),
-        stage("Conversational AI", "Generated conversational assistant response"),
-      ],
-      meta: { mode: "conversational-direct" },
+      publicAidRequests: [],
+      demoMatches: [],
+      donationType: null,
+      sentiment: analyseSentiment(query),
+      meta: { mode: "unknown-donation-follow-up", candidates: 0 },
+    });
+  }
+
+  // Keep ordinary conversation out of the need matcher and let Gemini answer it in context.
+  if (!isNeedSearch(retrievalQuery)) {
+    const publicPrompt = publicAidRequests.length
+      ? `${buildConversationPrompt(query, conversation)}\n\nPUBLIC AID REQUEST LISTINGS (these are procurement/tender records, not verified charity donation appeals; status may have changed):\n${publicAidContext}\nUse only these facts and include the original source link when relevant.`
+      : buildConversationPrompt(query, conversation);
+    const generated = await geminiPolish(publicPrompt);
+    const hasTechJargon = generated && /\b(RAG|API|AI|embedding|vector|pipeline|cosine|database|retrieval|ranking|algorithm|language model|semantic search|index)\b/i.test(generated);
+    const normalized = query.toLowerCase().replace(/[!?.\s]+$/g, "").trim();
+    const fallback = /^(hi|hello|hey|hiya|good\s+(morning|afternoon|evening))$/.test(normalized)
+      ? "Hi! Good to have you here. What kind of cause would you like to support?"
+      : /\b(thanks|thank you)\b/.test(normalized)
+        ? "You’re very welcome! Is there anything else you’d like help with?"
+        : /\b(how are you)\b/.test(normalized)
+          ? "I’m doing well, thanks for asking! How can I help you today?"
+          : /\b(who are you|what can you do|help)\b/.test(normalized)
+            ? "I’m Lokahita’s giving assistant. I can help you find a cause to support or a way to volunteer. What are you interested in?"
+            : "I’m here to help. Tell me a little about what you’re looking for, and we’ll take it from there.";
+    return Response.json({
+      reply: generated && !hasTechJargon
+        ? generated
+        : fallback,
+      matches: [],
+      publicAidRequests,
+      donationType: donationIntent?.donationType ?? null,
+      sentiment: analyseSentiment(query),
+      meta: { mode: "conversation", candidates: 0, latencyMs: 0 },
     });
   }
 
@@ -94,14 +188,31 @@ export async function POST(req: Request) {
     const remote = await callAiService<Record<string, unknown>>("/ai/match-search", {
       query,
       messages: conversationHistory,
+      retrievalQuery,
+      requestedCity,
+      conversation,
       lat,
       lng,
       skills: userSkills,
-      category: body?.category ?? null,
+      category: requestedCategory,
       maxDistanceKm: body?.maxDistanceKm ?? null,
       limit,
+      publicAidRequests,
+      donationType: donationIntent?.donationType ?? null,
+      syntheticDemoNeeds: demoMatches,
     });
-    if (remote) return Response.json(remote);
+    if (remote) {
+      const remoteMatches = Array.isArray(remote.matches) ? remote.matches : [];
+      if (remoteMatches.length === 0 && demoMatches.length > 0) {
+        return Response.json({
+          ...remote,
+          reply: `For this demo, I found ${demoMatches.length} fictional sample listing${demoMatches.length === 1 ? "" : "s"}. They are not real NGOs or active donation requests. Which one would you like to explore?`,
+          demoMatches,
+          meta: { ...(remote.meta as Record<string, unknown> ?? {}), demoData: true },
+        });
+      }
+      return Response.json({ ...remote, demoMatches: [], meta: { ...(remote.meta as Record<string, unknown> ?? {}), demoData: false } });
+    }
   }
 
   const started = Date.now();
@@ -116,7 +227,7 @@ export async function POST(req: Request) {
   pipeline.push(stage("Sentiment AI", `${sentiment.label} (urgency ${sentiment.urgency_signal})`));
 
   // Stage 3 — Sentence Transformer: text → 384-dim embedding
-  const queryVector = embed(query || "open needs near me");
+  const queryVector = embed(retrievalQuery || "open needs near me");
   pipeline.push(stage("Sentence Transformer", "384-dimension embedding (all-MiniLM-L6-v2 space)"));
 
   // Stage 4 — vector search over the indexed needs (with resilient fallback catalog)
@@ -198,7 +309,8 @@ export async function POST(req: Request) {
       return { item, distanceKm, signals, finalScore: boosted };
     })
     .filter((r) => {
-      if (body?.category && r.item.category !== body.category) return false;
+      if (requestedCategory && r.item.category !== requestedCategory) return false;
+      if (requestedCity && !r.item.locationCity.toLowerCase().includes(requestedCity.toLowerCase())) return false;
       if (body?.maxDistanceKm != null && r.distanceKm > body.maxDistanceKm) return false;
       return true;
     })
@@ -212,7 +324,11 @@ export async function POST(req: Request) {
   );
   pipeline.push(stage("Retrieve NGO Info", `attached organisation context for ${scored.length} needs`));
 
-  const matches: RagMatchCard[] = scored.map(({ item, distanceKm, finalScore }) => ({
+  const asksForPhones = /\b(phone|phones|mobile|mobiles|smartphone|smartphones|cellphone|cellphones)\b/i.test(query);
+  const exactPhoneNeed = scored.some(({ item }) => /\b(phone|mobile|smartphone|cellphone)s?\b/i.test(item.title));
+  const relatedDeviceNeeds = scored.filter(({ item }) => /\b(tablet|laptop|computer|phone|mobile|smartphone)\w*\b/i.test(item.title));
+  const displayedScored = asksForPhones && !exactPhoneNeed ? relatedDeviceNeeds : scored;
+  const matches: RagMatchCard[] = displayedScored.map(({ item, distanceKm, finalScore }) => ({
     id: item.id,
     title: item.title,
     ngoName: item.ngoName,
@@ -242,28 +358,50 @@ export async function POST(req: Request) {
     : "";
 
   const ragPrompt =
-    `You are Lokahita's intelligent, empathetic conversational AI chatbot for Indian social impact giving. ` +
-    `Maintain a warm, natural, encouraging dialogue. ` +
-    `When a user wants to donate money or fund a cause, warmly welcome their generosity. ` +
-    `Actively recommend the top 1 to 3 verified needs listed in RETRIEVED NEEDS below, highlighting the NGO name, city, what is needed, and note that donations are direct to NGO bank/UPI with 0% platform fee and get instant Section 80G tax exemption receipts. ` +
-    `Invite the user to check the interactive action cards shown below to make their contribution. ` +
-    `Never stop mid-sentence. Always give a complete, helpful, uplifting response. ` +
-    `Never invent an organisation or statistic outside the retrieved context.\n\n` +
-    `${historySnippet}` +
-    `LATEST USER MESSAGE: "${query || "open needs near me"}"\n` +
-    `SENTIMENT: ${sentiment.label} (urgency_signal=${sentiment.urgency_signal})\n\n` +
-    `RETRIEVED NEEDS:\n${ragContext || "NONE"}\n\n` +
-    `Generate your complete conversational assistant response now:`;
+    `You are Lokahita's friendly giving assistant. Speak naturally in plain everyday language. Never mention software, ` +
+    `AI, technical terms, or how you find information. Answer the visitor's latest message in the context of this chat. ` +
+    `When discussing specific NGO needs, use only the details below; never invent an organisation, availability, distance, ` +
+    `amount, or statistic. If a request is unclear, ask one helpful follow-up. If no suitable need is listed, say so plainly. ` +
+    `If the visitor asks for a specific item and a listed need is for a different item in the same broad category, say clearly ` +
+    `that it is only related and advise them to confirm with the organisation before donating. ` +
+    `Keep the reply warm, concise, and to at most four sentences.\n\n` +
+    `RECENT CHAT:\n${formatConversation(conversation) || "(This is the start of the chat.)"}\n\n` +
+    `LATEST MESSAGE: ${query || "open needs near me"}\n` +
+    (donationIntent ? `VISITOR'S LIKELY OFFER: ${donationIntent.donationType} for ${donationIntent.label} (${donationIntent.category}). Treat this as a helpful guess; ask a short follow-up if item, amount, skill or city is unclear.\n` : "") +
+    `AVAILABLE NGO NEEDS:\n${ragContext || "NONE"}\n\n` +
+    `PUBLIC AID REQUEST LISTINGS (separate from verified NGO needs; these are procurement/tender records and may be outdated):\n${publicAidContext}\n\n` +
+    `When relevant, explain this distinction plainly and cite the source URL. Never imply that a listing is an active charitable donation opportunity. Reply to the latest message.`;
 
-  const geminiReply = await geminiPolish(ragPrompt);
-  const reply = geminiReply ?? synthesizeAnswer(query || "open needs near me", matches);
+  const asksForShirts = /\b(t[\s-]?shirts?|shirts?)\b/i.test(query);
+  const exactShirtNeed = scored.some(({ item }) => /\b(t[\s-]?shirts?|shirts?)\b/i.test(item.title));
+  const usingDemoMatches = matches.length === 0 && demoMatches.length > 0;
+  const relatedClothingOnly = asksForShirts && !exactShirtNeed && !usingDemoMatches;
+  const relatedPhoneOnly = asksForPhones && !exactPhoneNeed && !usingDemoMatches;
+  const geminiReply = relatedClothingOnly || relatedPhoneOnly || usingDemoMatches
+    ? null
+    : await geminiPolish(ragPrompt);
+  const reply = geminiReply ?? (relatedClothingOnly
+    ? scored.length > 0
+      ? `I couldn’t find an open request specifically for shirts. I did find a related clothing request from ${scored[0].item.ngoName}: “${scored[0].item.title}”. Please check with the organisation first to confirm they can accept shirts.`
+      : "I couldn’t find an open request specifically for shirts right now. Would you like me to show related clothing needs, such as blankets or uniforms?"
+    : relatedPhoneOnly
+      ? relatedDeviceNeeds.length > 0
+        ? `I couldn’t find an open request specifically for phones. I did find a related digital-learning request for “${relatedDeviceNeeds[0].item.title}” from ${relatedDeviceNeeds[0].item.ngoName}. Please check with them before donating, since this listing doesn’t say they accept phones.`
+        : "I couldn’t find an open request specifically for phones right now. I can look for a request in your city, or check related learning devices such as tablets and laptops. Are the phones new or used?"
+    : usingDemoMatches
+      ? `For this demo, I found ${demoMatches.length} fictional sample listing${demoMatches.length === 1 ? "" : "s"}. They are not real NGOs or active donation requests. Which one would you like to explore?`
+      : matches.length === 0 && donationIntent
+      ? `I can help look for ${donationIntent.label.toLowerCase()} needs. I don’t see a matching open request right now. Which city should I check, or would you like help with a different kind of giving?`
+      : synthesizeAnswer(query || "open needs near me", matches));
   pipeline.push(
-    stage("Gemini LLM", geminiReply ? "reply generated by Gemini 3.5 Flash" : "grounded deterministic fallback"),
+    stage("Gemini LLM", geminiReply ? `reply generated by ${process.env.GEMINI_MODEL ?? "gemini-3.8-flash"}` : "no key — grounded deterministic reply"),
   );
 
   return Response.json({
     reply,
     matches,
+    publicAidRequests,
+    demoMatches: usingDemoMatches ? demoMatches : [],
     sentiment,
     pipeline,
     meta: {
@@ -272,6 +410,7 @@ export async function POST(req: Request) {
       embeddingDim: 384,
       latencyMs: Date.now() - started,
       mode: remoteAiEnabled() ? "fastapi-proxy-fallback" : "edge-pipeline",
+      demoData: usingDemoMatches,
     },
   });
 }

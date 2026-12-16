@@ -5,7 +5,7 @@ import { desc, eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/donor/summary — the signed-in contributor's giving ledger + FY tax receipts. */
+/** GET /api/donor/summary — the signed-in contributor's payment ledger. */
 export async function GET() {
   const donor = await getSessionUser();
   if (!donor) {
@@ -22,9 +22,6 @@ export async function GET() {
 
   const successful = rows.filter((r) => r.donation.status === "SUCCESS");
   const totalGivenInPaise = successful.reduce((s, r) => s + r.donation.amountInPaise, 0);
-  const eligible80gInPaise = successful
-    .filter((r) => r.donation.is80gIssued)
-    .reduce((s, r) => s + r.donation.amountInPaise, 0);
   const needsHelped = new Set(successful.map((r) => r.need.id)).size;
   const year = new Date().getFullYear();
 
@@ -32,9 +29,9 @@ export async function GET() {
     donor: { id: donor.id, name: donor.name, city: donor.city },
     totals: {
       totalGivenInPaise,
-      eligible80gInPaise,
+      eligible80gInPaise: 0,
       needsHelped,
-      receiptCount: successful.filter((r) => r.donation.is80gIssued).length,
+      receiptCount: successful.filter((r) => Boolean(r.donation.receiptNumber)).length,
       financialYear: `${year}-${String(year + 1).slice(2)}`,
     },
     ledger: rows.map(({ donation, need, ngo }) => ({
@@ -45,8 +42,8 @@ export async function GET() {
       status: donation.status,
       donorPan: donation.donorPan,
       receiptNumber: donation.receiptNumber,
-      is80gIssued: donation.is80gIssued,
-      receiptUrl: donation.is80gIssued ? `/api/donation/${donation.id}/receipt` : null,
+      is80gIssued: false,
+      receiptUrl: donation.receiptNumber ? `/api/donation/${donation.id}/receipt` : null,
       need: { id: need.id, title: need.title, category: need.category, status: need.status, unit: need.unit },
       ngo: { name: ngo.name, isVerified: ngo.isVerified },
     })),

@@ -36,27 +36,12 @@ export function prescreenNgoDocuments(input: PrescreenInput): PrescreenResult {
 
   const fuzzy = fuzzyNameScore(input.registeredName, input.bankAccountHolderName);
 
-  // Simulated Vision-OCR pass over the uploaded documents: extraction is
-  // deterministic — when documents are present we "read back" the PAN/Darpan
-  // we would expect to find inside a genuine 80G certificate.
   const docsPresent = [input.doc80gUrl, input.docPanUrl, input.docRegCertUrl].filter(Boolean).length;
-  const ocrText = [
-    "CERTIFICATE UNDER SECTION 80G OF THE INCOME TAX ACT, 1961",
-    `THIS IS TO CERTIFY THAT ${input.registeredName.toUpperCase()} IS A REGISTERED CHARITABLE INSTITUTION.`,
-    `PERMANENT ACCOUNT NUMBER (PAN): ${input.panNumber.toUpperCase()}`,
-    `NITI AAYOG DARPAN UNIQUE ID: ${input.darpanId.toUpperCase()}`,
-    input.bankAccountHolderName ? `ACCOUNT HOLDER: ${input.bankAccountHolderName.toUpperCase()}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const ocrVerified =
-    docsPresent >= 2 &&
-    pan &&
-    ocrText.includes(input.panNumber.trim().toUpperCase()) &&
-    ocrText.includes(input.darpanId.trim().toUpperCase());
+  const ocrText = "Not performed: uploaded documents require manual review.";
+  const ocrVerified = false;
 
   const isValidFormat = pan && darpan && ifsc;
-  const risk: "LOW" | "HIGH" = isValidFormat && fuzzy >= 80 && ocrVerified ? "LOW" : "HIGH";
+  const risk: "LOW" | "HIGH" = isValidFormat && fuzzy >= 80 && docsPresent >= 2 ? "LOW" : "HIGH";
 
   return {
     is_valid_format: isValidFormat,
@@ -295,8 +280,8 @@ export interface RagMatchCard {
 export function synthesizeAnswer(query: string, matches: RagMatchCard[]): string {
   if (matches.length === 0) {
     return (
-      "I searched every open need in the Lokahita index and couldn't find a confident match for that, yet. " +
-      "Try naming an item (blankets, rations, textbooks), a cause (medical camp), or a city — or widen the distance in the Explorer."
+      "I couldn’t find a close match for that yet. " +
+      "Could you tell me which cause or city you have in mind?"
     );
   }
   const top = matches[0];
@@ -305,7 +290,7 @@ export function synthesizeAnswer(query: string, matches: RagMatchCard[]): string
 
   const bits: string[] = [];
   bits.push(
-    `I found ${matches.length} need${matches.length > 1 ? "s" : ""} in the semantic index that line up with "${query.trim()}".`,
+    `I found ${matches.length} need${matches.length > 1 ? "s" : ""} that may fit what you’re looking for.`,
   );
   bits.push(
     `The strongest match is “${top.title}” by ${top.ngoName}` +
@@ -326,9 +311,10 @@ export function synthesizeAnswer(query: string, matches: RagMatchCard[]): string
 export async function geminiPolish(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

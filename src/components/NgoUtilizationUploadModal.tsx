@@ -47,38 +47,34 @@ export default function NgoUtilizationUploadModal({
     setBusy(true);
     setError("");
     try {
-      // 1. Upload genuine invoice files to persistent storage
-      const uploadedInvoices: string[] = [];
-      for (const invFile of invoices) {
-        const fd = new FormData();
-        fd.append("file", invFile);
-        fd.append("category", "proof");
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.error || `Failed to upload invoice ${invFile.name}`);
-        uploadedInvoices.push(d.url);
+      const upload = async (file: File, kind: "invoice" | "photo") => {
+        const form = new FormData();
+        form.set("kind", kind);
+        form.set("needId", need.id);
+        form.set("file", file);
+        const response = await fetch("/api/documents", { method: "POST", body: form });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Evidence upload failed");
+        return data.url as string;
+      };
+      const invoiceUrls = await Promise.all(invoices.map((file) => upload(file, "invoice")));
+      const photoUrls = await Promise.all(photos.map((photo) => upload(photo.file, "photo")));
+      let currentLocation: { lat: number; lng: number } | null = null;
+      if (geotag) {
+        if (!navigator.geolocation) throw new Error("This browser does not support location tagging");
+        currentLocation = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+          (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
+          () => reject(new Error("Location access is needed for geo-tagged proof")),
+          { enableHighAccuracy: true, timeout: 10000 },
+        ));
       }
-
-      // 2. Upload genuine distribution photos to persistent storage
-      const uploadedPhotos: string[] = [];
-      for (const p of photos) {
-        const fd = new FormData();
-        fd.append("file", p.file);
-        fd.append("category", "proof");
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.error || `Failed to upload photo ${p.file.name}`);
-        uploadedPhotos.push(d.url);
-      }
-
-      // 3. Submit proof URLs to advance status to CLOSED_VERIFIED
       const res = await fetch(`/api/needs/${need.id}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          invoices: uploadedInvoices,
-          photos: uploadedPhotos,
-          geotag: geotag ? { lat: 19.1197, lng: 72.8464 } : null,
+          invoices: invoiceUrls,
+          photos: photoUrls,
+          geotag: currentLocation,
         }),
       });
       const data = await res.json();
@@ -198,7 +194,7 @@ export default function NgoUtilizationUploadModal({
                 >
                   <span className="flex items-center gap-2">
                     <MapPin className="h-4 w-4" />
-                    Geo-tag photos · 19.1197° N, 72.8464° E
+                    Attach current location to this proof submission
                   </span>
                   <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${geotag ? "bg-leaf" : "bg-ink/20"}`}>
                     <span className={`block h-4 w-4 rounded-full bg-foam transition-transform ${geotag ? "translate-x-4" : ""}`} />

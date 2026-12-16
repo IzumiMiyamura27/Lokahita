@@ -20,10 +20,10 @@ export interface ReceiptData {
   needTitle: string;
 }
 
-/** MODULE 3.3 — 80G donation receipt, generated on payment success. */
-export async function generate80gReceipt(data: ReceiptData): Promise<Uint8Array> {
+/** Payment acknowledgement; statutory Form 10BE issuance is not implemented. */
+export async function generateDonationReceipt(data: ReceiptData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`80G Receipt ${data.receiptNumber}`);
+  doc.setTitle(`Donation receipt ${data.receiptNumber}`);
   const page = doc.addPage([595.28, 841.89]);
   const { width, height } = page.getSize();
   const helv = await doc.embedFont(StandardFonts.Helvetica);
@@ -39,10 +39,10 @@ export async function generate80gReceipt(data: ReceiptData): Promise<Uint8Array>
   page.drawRectangle({ x: 34, y: height - 130, width: width - 68, height: 96, color: INK });
   text(page, "LOKAHITA", 56, height - 92, 26, bold, MARIGOLD);
   text(page, "AI-Powered Social Impact Platform", 56, height - 112, 9.5, oblique, rgb(0.94, 0.91, 0.84));
-  textRight(page, "TAX EXEMPTION RECEIPT", width - 56, height - 100, 12, bold, rgb(1, 1, 1), bold);
+  textRight(page, "DONATION ACKNOWLEDGEMENT", width - 56, height - 100, 12, bold, rgb(1, 1, 1), bold);
 
   let y = height - 170;
-  text(page, "Receipt under Section 80G of the Income Tax Act, 1961", 56, y, 13, bold, LEAF);
+  text(page, "Payment acknowledgement", 56, y, 13, bold, LEAF);
   y -= 30;
 
   row(page, "Receipt No.", data.receiptNumber, "Date", data.dateISO, y, helv, bold);
@@ -64,15 +64,15 @@ export async function generate80gReceipt(data: ReceiptData): Promise<Uint8Array>
   section(page, "ISSUED TO — RECIPIENT INSTITUTION", y, bold, MARIGOLD);
   y -= 18;
   row(page, "Name", data.ngoRegisteredName, "PAN", data.ngoPan || "—", y, helv, bold);
-  row(page, "NITI Darpan ID", data.ngoDarpan || "—", "80G Verified", "Yes — verified on Lokahita", y - 18, helv, bold);
+  row(page, "NITI Darpan ID", data.ngoDarpan || "—", "Record status", "Payment confirmed", y - 18, helv, bold);
   y -= 58;
 
   // declaration box
   page.drawRectangle({ x: 56, y: y - 74, width: width - 112, height: 82, borderColor: LEAF, borderWidth: 0.8 });
   const decl =
-    "This institution is registered under Section 80G and the donation is eligible for deduction " +
-    "under the Income Tax Act, 1961. This electronically generated receipt does not require a physical " +
-    "signature. Verify authenticity any time at lokahita.in.";
+    "This document confirms a payment recorded by Lokahita. It is not Form 10BE and does not certify " +
+    "eligibility for a tax deduction. Any tax certificate must be issued by the eligible donee after its " +
+    "required statutory filing.";
   wrap(page, decl, 66, y - 8, width - 132, 9, helv, MUTED, 12);
   y -= 112;
 

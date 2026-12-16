@@ -249,7 +249,7 @@ export default function DashboardClient() {
               <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-saffron" />
               <p>
                 <span className="font-bold">Verification {verification.status.replace(/_/g, " ")}</span> — you can post goods and
-                volunteering needs now; monetary (FUNDS) requests and 80G issuance unlock once an admin approves your file.
+                volunteering needs now; monetary (FUNDS) requests unlock once an admin approves your file.
                 {verification.rejectionReason && <span className="block mt-1 text-terra">Reason noted: {verification.rejectionReason}</span>}
               </p>
             </motion.div>
@@ -371,7 +371,7 @@ export default function DashboardClient() {
           {/* donations + volunteers */}
           <div className="space-y-10">
             <div>
-              <SectionHeading overline="Payments" title="Donations & 80G" />
+              <SectionHeading overline="Payments" title="Donations & receipts" />
               <div className="mt-7 space-y-2.5">
                 {data.donations.length === 0 && (
                   <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-6 text-center text-[0.8rem] text-ink/50">
@@ -391,12 +391,12 @@ export default function DashboardClient() {
                           {d.status}
                         </p>
                       </div>
-                      {d.is80gIssued && d.receiptNumber && (
+                      {d.receiptNumber && (
                         <a
                           href={`/api/donation/${d.id}/receipt`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`80G ${d.receiptNumber}`}
+                          title={`Donation receipt ${d.receiptNumber}`}
                           className="grid h-8 w-8 place-items-center rounded-full bg-marigold/15 text-saffron transition-all hover:bg-marigold hover:text-night"
                         >
                           <Download className="h-3.5 w-3.5" />

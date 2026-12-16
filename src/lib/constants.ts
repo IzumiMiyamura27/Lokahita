@@ -163,8 +163,8 @@ export const SKILL_KEYWORDS: Array<[RegExp, string]> = [
 /** Category scoring lexicon for the plain-text parser. */
 export const CATEGORY_LEXICON: Array<[NeedCategory, RegExp]> = [
   ["FOOD", /food|rice|wheat|atta|dal|grocery|groceries|ration|meal|meals|khichdi|grain|oil|biscuit|snack|vegetable|milk|bread/i],
-  ["CLOTHING", /blanket|sweater|jacket|cloth|clothes|clothing|shawl|woollen|woolen|warm|cardigan|sock|uniform|saree|kurta|shoe/i],
-  ["EDUCATION", /book|books|school|tuition|scholarship|stationery|notebook|bag|exam|fee|fees|library|tablet|computer|laptop|classroom|studen/i],
+  ["CLOTHING", /t[\s-]?shirts?|shirts?|garments?|blanket|sweater|jacket|cloth|clothes|clothing|shawl|woollen|woolen|warm|cardigan|sock|uniform|saree|kurta|shoe/i],
+  ["EDUCATION", /book|books|school|tuition|scholarship|stationery|notebook|bag|exam|fee|fees|library|tablet|computer|laptop|phone|mobile|smartphone|cellphone|classroom|studen/i],
   ["MEDICAL", /medic|medical|surgery|vaccine|vaccination|hospital|camp|oxygen|wheelchair|medicine|tablet|insulin|dental|checkup|check-up|ambulance|blood/i],
   ["FUNDS", /fund|funds|money|₹|rupee|lakh|crore|donation|fundrais|sponsor|monetary|cash/i],
   ["VOLUNTEER_TIME", /volunteer|hour|hours|weekend|teach|tutor|mentor|coach|help out|manpower|people to|hands/i],

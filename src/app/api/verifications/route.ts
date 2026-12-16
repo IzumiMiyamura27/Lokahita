@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { auditLogs, ngoVerifications, ngos, users } from "@/db/schema";
+import { auditLogs, ngoVerifications, ngos } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { prescreenNgoDocumentInputsOf } from "@/lib/verify";
 import { CITIES } from "@/lib/constants";
@@ -34,6 +34,9 @@ export async function GET() {
       bankIfsc: verification.bankIfsc,
       bankAccountNumber: verification.bankAccountNumber,
       bankAccountHolderName: verification.bankAccountHolderName,
+      doc80gUrl: verification.doc80gUrl,
+      docPanUrl: verification.docPanUrl,
+      docRegCertUrl: verification.docRegCertUrl,
       aiFuzzyMatchScore: verification.aiFuzzyMatchScore,
       aiOcrText: verification.aiOcrText,
       rejectionReason: verification.rejectionReason,
@@ -76,38 +79,26 @@ export async function POST(req: Request) {
     );
   }
 
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "NGO") {
+    return Response.json({ error: "Sign in with an NGO account to submit verification", authRequired: true }, { status: 401 });
+  }
+
   const screen = prescreenNgoDocumentInputsOf(body);
   const city = CITIES.find((c) => c.name.toLowerCase() === (body.city ?? "").toLowerCase()) ?? CITIES[0];
 
-  // A signed-in NGO account owns this verification file; otherwise a shadow
-  // account is created so the workflow can be exercised publicly.
-  const sessionUser = await getSessionUser();
-  const [user] = sessionUser?.role === "NGO"
-    ? [sessionUser]
-    : await db
-        .insert(users)
-        .values({
-          name: body.orgName ?? body.registeredName,
-          email: `ngo+${Date.now()}@lokahita.in`,
-          role: "NGO",
-          city: city.name,
-          lat: city.lat,
-          lng: city.lng,
-        })
-        .returning();
+  const owned = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);
+  const ngo = owned[0];
+  if (!ngo) return Response.json({ error: "No organisation profile is linked to this account" }, { status: 409 });
 
-  const [ngo] = await db
-    .insert(ngos)
-    .values({
-      userId: user.id,
-      name: body.orgName ?? body.registeredName,
-      registeredName: body.registeredName,
-      mission: body.mission ?? "",
-      city: city.name,
-      lat: city.lat,
-      lng: city.lng,
-    })
-    .returning();
+  await db.update(ngos).set({
+    name: body.orgName?.trim() || body.registeredName,
+    registeredName: body.registeredName,
+    mission: body.mission ?? "",
+    city: city.name,
+    lat: city.lat,
+    lng: city.lng,
+  }).where(eq(ngos.id, ngo.id));
 
   const [verification] = await db
     .insert(ngoVerifications)
@@ -128,7 +119,7 @@ export async function POST(req: Request) {
     .returning();
 
   await db.insert(auditLogs).values({
-    actorId: user.id,
+    actorId: sessionUser.id,
     action: "NGO_VERIFICATION_SUBMITTED",
     entityType: "ngo_verifications",
     entityId: verification.id,

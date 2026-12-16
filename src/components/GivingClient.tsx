@@ -92,7 +92,7 @@ export default function GivingClient() {
             </div>
             <h1 className="font-display mt-6 text-3xl font-medium text-balance">Your ledger is private — sign in to open it.</h1>
             <p className="mt-3 text-sm leading-relaxed text-ink/55">
-              Receipts, totals and 80G certificates belong to your account alone.
+              Payment receipts and totals belong to your account alone.
             </p>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/login?next=/giving" className="rounded-full bg-night px-7 py-3.5 text-sm font-semibold text-foam hover:bg-saffron">
@@ -130,13 +130,12 @@ export default function GivingClient() {
             {donor.name.split(" ")[0]}, here is your <em className="display-italic text-marigold">ledger of good</em>.
           </h1>
           <p className="mt-4 max-w-lg text-[0.92rem] text-foam/60">
-            Every payment you&apos;ve made, signature-verified and receipt-stamped — your FY {totals.financialYear} 80G
-            deduction is ready for filing.
+            Every payment&apos;s confirmation and donation receipt are kept in this account ledger.
           </p>
           <Stagger className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-[1.6rem] border border-foam/10 bg-foam/10 md:grid-cols-4">
             {[
               { icon: IndianRupee, v: <CountUp to={Math.round(totals.totalGivenInPaise / 100)} prefix="₹" />, l: "Total contributed" },
-              { icon: Receipt, v: <CountUp to={Math.round(totals.eligible80gInPaise / 100)} prefix="₹" />, l: "80G deductible" },
+              { icon: Receipt, v: <CountUp to={totals.receiptCount} />, l: "Payment receipts" },
               { icon: Layers, v: <CountUp to={totals.needsHelped} />, l: "Needs helped" },
               { icon: FileText, v: <CountUp to={totals.receiptCount} />, l: "Receipts on file" },
             ].map((t) => (
@@ -154,13 +153,13 @@ export default function GivingClient() {
       <section className="mx-auto max-w-7xl px-5 py-16 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <SectionHeading
-            overline={`FY ${totals.financialYear} tax ledger`}
+            overline={`FY ${totals.financialYear} giving ledger`}
             title={
               <>
                 Every rupee, <em className="display-italic text-leaf">receipt-stamped</em>
               </>
             }
-            sub="Download any 80G certificate — generated on payment success, verifiable any time."
+            sub="Download a payment acknowledgement for each successful donation. This is not Form 10BE."
           />
           <Link href="/explore" className="group flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron">
             Give again <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -218,7 +217,7 @@ export default function GivingClient() {
                     className="flex items-center gap-2 rounded-full bg-marigold/15 px-4 py-2.5 text-[0.72rem] font-bold text-saffron transition-all hover:bg-marigold hover:text-night"
                     title={row.receiptNumber}
                   >
-                    <Download className="h-3.5 w-3.5" /> 80G PDF
+                    <Download className="h-3.5 w-3.5" /> Payment receipt
                   </a>
                 ) : (
                   <span className="flex items-center gap-1.5 rounded-full bg-ink/6 px-4 py-2.5 text-[0.68rem] font-semibold text-ink/40">
@@ -233,8 +232,7 @@ export default function GivingClient() {
         <div className="mt-10 flex items-start gap-3 rounded-2xl border border-marigold/40 bg-marigold/10 px-5 py-4 text-[0.8rem] text-ink/70">
           <BadgeCheck className="mt-0.5 h-4.5 w-4.5 shrink-0 text-saffron" />
           <p>
-            Filing tip: your deductible total of <span className="font-bold text-ink">{inrFromPaise(totals.eligible80gInPaise)}</span> qualifies
-            under Section 80G for FY {totals.financialYear}. Keep the PAN on each receipt consistent with your ITR{ledger.some((r) => !r.donorPan) ? " — a few of yours are missing a PAN, add it at checkout next time" : ""}.
+            Lokahita provides payment acknowledgements only. Any statutory tax certificate must come from the eligible donee organisation after its required filings.
           </p>
         </div>
       </section>

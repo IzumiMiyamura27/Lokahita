@@ -48,30 +48,30 @@ export interface CreatedOrder {
 
 export async function createRazorpayOrder(amountInPaise: number, receipt: string): Promise<CreatedOrder> {
   if (razorpayConfigured()) {
-    try {
-      const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
-      const res = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${auth}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ amount: amountInPaise, currency: "INR", receipt }),
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { id: string; amount: number };
-        return {
-          orderId: data.id,
-          keyId: keyId(),
-          amountInPaise: data.amount,
-          currency: "INR",
-          demo: false,
-        };
-      }
-    } catch {
-      // fall through to sandbox order — never block a donation on gateway reachability
+    const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
+    const res = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ amount: amountInPaise, currency: "INR", receipt }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      throw new Error(`Razorpay order creation failed (${res.status})`);
     }
+    const data = (await res.json()) as { id: string; amount: number };
+    return {
+      orderId: data.id,
+      keyId: keyId(),
+      amountInPaise: data.amount,
+      currency: "INR",
+      demo: false,
+    };
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Razorpay credentials are required in production; simulated payments are disabled");
   }
   const orderId = randomId("order");
   const paymentId = randomId("pay");
@@ -110,5 +110,5 @@ export function signPayment(orderId: string, paymentId: string): string {
 
 export function makeReceiptNumber(sequence: number): string {
   const year = new Date().getFullYear();
-  return `80G/${year}-${year + 1}/${String(sequence).padStart(5, "0")}`;
+  return `DONATION/${year}-${year + 1}/${String(sequence).padStart(5, "0")}`;
 }

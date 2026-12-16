@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Verified Giving With Proof",
-  description: "Find verified NGO needs, donate or volunteer, receive 80G receipts and follow each contribution through documented closure.",
+  description: "Find reviewed NGO needs, donate or volunteer, keep payment receipts and follow contributions through documented closure.",
   alternates: { canonical: "/" },
 };
 

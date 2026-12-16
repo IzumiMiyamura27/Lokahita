@@ -34,7 +34,7 @@ services:
     build: ./ai-service
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     ports:
       - "8100:8100"
     volumes:
@@ -81,11 +81,16 @@ services:
       SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-lokahita-dev-jwt-secret-do-not-ship}
       ADMIN_ACCESS_CODE: ${ADMIN_ACCESS_CODE:-LOKAHITA-OPS}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      DOCUMENT_STORAGE_KEY: ${DOCUMENT_STORAGE_KEY:-}
+      DOCUMENT_STORAGE_DIR: /app/.private-documents
     ports:
       - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - documents:/app/.private-documents
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
       interval: 10s
@@ -95,3 +100,4 @@ services:
 volumes:
   pgdata:
   modelcache:
+  documents:

@@ -105,7 +105,7 @@ def prescreen(payload: dict[str, Any]) -> dict[str, Any]:
 
     # Attempt Gemini Vision OCR over any uploaded document payloads
     vision_texts: list[str] = []
-    ocr_source = "deterministic-precheck"
+    ocr_source = "manual-review-required"
     for doc in documents:
         if doc and isinstance(doc, str) and ("base64" in doc or len(doc) > 500):
             extracted = extract_text_via_gemini_vision(doc)
@@ -120,18 +120,11 @@ def prescreen(payload: dict[str, Any]) -> dict[str, Any]:
             (darpan in ocr_text.upper() if darpan else True)
         )
     else:
-        ocr_text = "\n".join(filter(None, [
-            "CERTIFICATE UNDER SECTION 80G OF THE INCOME TAX ACT, 1961",
-            f"THIS IS TO CERTIFY THAT {registered_name.upper()} IS A REGISTERED CHARITABLE INSTITUTION.",
-            f"PERMANENT ACCOUNT NUMBER (PAN): {pan}",
-            f"NITI AAYOG DARPAN UNIQUE ID: {darpan}",
-            f"ACCOUNT HOLDER: {holder_name.upper()}" if holder_name else "",
-        ]))
-        ocr_verified = bool(documents_present >= 2 and pan_ok and pan in ocr_text and darpan in ocr_text)
-
+        ocr_text = "Not performed: uploaded documents require manual review."
+        ocr_verified = False
     fuzzy = fuzzy_name_score(registered_name, holder_name)
     valid_format = pan_ok and darpan_ok and ifsc_ok
-    risk = "LOW" if (valid_format and fuzzy >= 80 and ocr_verified) else "HIGH"
+    risk = "LOW" if (valid_format and fuzzy >= 80 and documents_present >= 2) else "HIGH"
 
     return {
         "is_valid_format": valid_format,

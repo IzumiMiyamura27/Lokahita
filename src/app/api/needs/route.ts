@@ -1,9 +1,8 @@
 import { db } from "@/db";
 import { auditLogs, needs, ngos } from "@/db/schema";
-import { CITIES, DEFAULT_LOCATION, type NeedCategory, type Urgency } from "@/lib/constants";
 import { getSessionUser } from "@/lib/auth";
+import { CITIES, DEFAULT_LOCATION, type NeedCategory, type Urgency } from "@/lib/constants";
 import { ensureAdmin } from "@/lib/demo";
-import { primaryNgo } from "@/lib/demo";
 import { embed, needEmbeddingText } from "@/lib/embeddings";
 import { pct } from "@/lib/format";
 import { haversineKm } from "@/lib/matching";
@@ -115,9 +114,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "title, rawText, category and quantity are required" }, { status: 422 });
   }
 
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "NGO") {
+    return Response.json({ error: "Sign in with an NGO account to publish a need", authRequired: true }, { status: 401 });
+  }
+
   try {
-    const sessionUser = await getSessionUser();
-    const ngo = await primaryNgo(body?.ngoId ?? null, sessionUser);
+    const ownedNgos = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);
+    const ngo = ownedNgos[0];
     if (!ngo) return Response.json({ error: "No NGO found for this account" }, { status: 404 });
 
     // Workflow guard: unverified NGOs CANNOT raise monetary funds

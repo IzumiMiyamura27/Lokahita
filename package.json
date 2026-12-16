@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "evaluate": "python scripts/evaluate.py",
     "train:rf": "python ai-service/train_rf.py",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "evaluate:extraction": "tsx scripts/evaluate-extraction.ts"
   },
   "dependencies": {
     "@designcodeio/threeui": "^1.2.0",
