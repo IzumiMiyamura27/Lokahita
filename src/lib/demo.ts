@@ -52,6 +52,7 @@ export async function primaryNgo(ngoId?: string | null, sessionUser?: User | nul
         name: sessionUser.name,
         registeredName: sessionUser.name,
         mission: "Dedicated to social welfare and community empowerment.",
+        description: "",
         city: sessionUser.city ?? "Mumbai",
         lat: sessionUser.lat ?? 19.076,
         lng: sessionUser.lng ?? 72.8777,

@@ -38,7 +38,7 @@ interface Donation {
 }
 
 interface InsightsData {
-  ngo: { id: string; name: string; city: string; isVerified: boolean; badge: string };
+  ngo: { id: string; name: string; city: string; isVerified: boolean; badge: string; description: string };
   verification: { status: string; rejectionReason: string | null; createdAt: string; reviewedAt: string | null } | null;
   needs: Array<{
     id: string;

@@ -67,6 +67,7 @@ export async function POST(req: Request) {
     orgName?: string;
     registeredName?: string;
     mission?: string;
+    description?: string;
     city?: string;
     panNumber?: string;
     darpanId?: string;
@@ -104,6 +105,7 @@ export async function POST(req: Request) {
     name: body.orgName?.trim() || body.registeredName,
     registeredName: body.registeredName,
     mission: body.mission ?? "",
+    description: body.description ?? "",
     city: rawCity || matchedCity?.name || ngo.city,
     lat: matchedCity?.lat ?? ngo.lat,
     lng: matchedCity?.lng ?? ngo.lng,

@@ -32,7 +32,7 @@ const DEFAULT_COVER_URL =
   "https://images.pexels.com/photos/6646952/pexels-photo-6646952.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1400";
 
 interface DashboardData {
-  ngo: { id: string; name: string; registeredName: string; city: string; isVerified: boolean; badge: string; mission: string; coverImageUrl: string | null };
+  ngo: { id: string; name: string; registeredName: string; city: string; isVerified: boolean; badge: string; mission: string; description: string; coverImageUrl: string | null };
   verification: { id: string; status: string; rejectionReason: string | null; aiFuzzyMatchScore: number | null } | null;
   stats: {
     openNeeds: number;
@@ -281,6 +281,9 @@ export default function DashboardClient() {
             <p className="mt-3 flex items-center gap-2 text-sm text-ink/70">
               <MapPin className="h-3.5 w-3.5 text-saffron" /> {ngo.city} · {ngo.mission}
             </p>
+            {ngo.description && (
+              <p className="mt-2 text-sm leading-relaxed text-ink/60">{ngo.description}</p>
+            )}
           </div>
 
           {!ngo.isVerified && verification?.status !== "PENDING_VERIFICATION" && (
@@ -392,6 +395,10 @@ export default function DashboardClient() {
             <h2 className="font-display mt-2 text-2xl font-medium md:text-3xl">{ngo.name}</h2>
           </header>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">About us</p>
+              <p className="mt-2 text-sm leading-relaxed text-ink/80">{ngo.description || ngo.mission}</p>
+            </div>
             <div>
               <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">Mission</p>
               <p className="mt-2 text-sm leading-relaxed text-ink/80">{ngo.mission}</p>

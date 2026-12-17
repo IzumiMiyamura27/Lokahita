@@ -78,6 +78,7 @@ export default function VerifyClient() {
   const [orgName, setOrgName] = useState("");
   const [registeredName, setRegisteredName] = useState("");
   const [mission, setMission] = useState("");
+  const [description, setDescription] = useState("");
   const [city, setCity] = useState("Mumbai");
   const [pan, setPan] = useState("");
   const [darpan, setDarpan] = useState("");
@@ -115,6 +116,7 @@ export default function VerifyClient() {
         setOrgName(d.ngo.name ?? "");
         setRegisteredName(d.ngo.registeredName ?? "");
         setMission(d.ngo.mission ?? "");
+        setDescription(d.ngo.description ?? "");
         if (d.ngo.city) setCity(d.ngo.city);
         if (d.verification) {
           setPan(d.verification.panNumber ?? "");
@@ -164,6 +166,7 @@ export default function VerifyClient() {
           orgName,
           registeredName,
           mission,
+          description,
           city,
           panNumber: pan,
           darpanId: darpan,
@@ -317,6 +320,7 @@ export default function VerifyClient() {
                       </div>
                       <Field label="Mission (one line)" value={mission} onChange={setMission} hint="Summarise the people or cause your organisation serves." />
                     </div>
+                    <Field label="About your organisation (3-4 lines)" value={description} onChange={setDescription} hint="Tell donors about your work, impact, and the communities you serve." />
                   </div>
                 )}
 

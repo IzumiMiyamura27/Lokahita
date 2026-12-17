@@ -46,7 +46,7 @@ export async function GET() {
   ]);
 
   return Response.json({
-    ngo: { id: ngo.id, name: ngo.name, city: ngo.city, isVerified: ngo.isVerified, badge: ngo.badge },
+    ngo: { id: ngo.id, name: ngo.name, city: ngo.city, isVerified: ngo.isVerified, badge: ngo.badge, description: ngo.description },
     verification: verification
       ? {
           status: verification.status,

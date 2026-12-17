@@ -110,6 +110,7 @@ export const ngos = pgTable(
     name: varchar("name", { length: 180 }).notNull(),
     registeredName: varchar("registered_name", { length: 220 }).notNull(),
     mission: text("mission").default(""),
+    description: text("description").default(""),
     city: varchar("city", { length: 120 }).notNull().default("Mumbai"),
     lat: real("lat").notNull().default(19.076),
     lng: real("lng").notNull().default(72.8777),
