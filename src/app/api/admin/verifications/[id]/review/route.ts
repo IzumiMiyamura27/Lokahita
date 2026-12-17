@@ -13,7 +13,20 @@ type Action = "APPROVE" | "REJECT" | "REQUEST_RESUBMISSION";
  * APPROVE → VERIFIED + badge + audit · REJECT → REJECTED + reason + alert.
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return Response.json({ error: "Operations access required", authRequired: true }, { status: 401 });
+  }
+  if (sessionUser.role !== "ADMIN") {
+    return Response.json({ error: "Operations access required" }, { status: 403 });
+  }
+  const admin = sessionUser;
+
   const { id } = await ctx.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return Response.json({ error: "Invalid verification ID format" }, { status: 400 });
+  }
+
   const body = (await req.json().catch(() => null)) as { action?: Action; reason?: string } | null;
   const action = body?.action;
 
@@ -23,12 +36,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (action !== "APPROVE" && !body?.reason?.trim()) {
     return Response.json({ error: "A reason is required for rejection / resubmission" }, { status: 422 });
   }
-
-  const sessionUser = await getSessionUser();
-  if (!sessionUser || sessionUser.role !== "ADMIN") {
-    return Response.json({ error: "Operations access required", authRequired: true }, { status: 401 });
-  }
-  const admin = sessionUser;
 
   try {
     const result = await db.transaction(async (tx) => {

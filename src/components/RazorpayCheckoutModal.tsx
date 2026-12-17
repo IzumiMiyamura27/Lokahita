@@ -400,17 +400,23 @@ export default function RazorpayCheckoutModal({
                     </button>
                     <p className="flex items-center justify-center gap-1.5 text-[0.66rem] text-ink/40">
                       <ShieldCheck className="h-3 w-3 text-leaf" />
-                      Razorpay orders API · signature verified server-side via HMAC-SHA256
+                      Secured by Razorpay · verified before receipt issue
                     </p>
                   </>
-                ) : (
+                ) : (() => {
+                  const resolvedUpiId =
+                    need.ngo?.upiId?.trim() ||
+                    `${need.ngo?.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "ashakiran"}@sbi`;
+                  const upiUri = `upi://pay?pa=${encodeURIComponent(resolvedUpiId)}&pn=${encodeURIComponent(need.ngo?.name || "NGO")}&am=${effective}&cu=INR&tn=Lokahita_${need.id}`;
+                  const qrSrc =
+                    need.ngo?.upiQrUrl?.trim() ||
+                    `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(upiUri)}`;
+                  return (
                   <div className="space-y-3 rounded-2xl border border-ink/10 bg-paper p-3.5">
                     <div className="flex items-center gap-3">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-ink/15 bg-white p-1 shadow-sm">
                         <img
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-                            `upi://pay?pa=${(need.ngo?.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "ashakiran")}@sbi&pn=${encodeURIComponent(need.ngo?.name || "NGO")}&am=${effective}&cu=INR&tn=Lokahita_${need.id}`
-                          )}`}
+                          src={qrSrc}
                           alt="NGO Direct UPI QR"
                           className="h-full w-full object-contain"
                         />
@@ -418,10 +424,10 @@ export default function RazorpayCheckoutModal({
                       <div className="min-w-0 flex-1">
                         <p className="text-[0.66rem] font-semibold text-leaf tracking-wider uppercase">Direct Bank UPI (0% Fee)</p>
                         <p className="font-mono mt-0.5 text-xs font-bold text-ink truncate">
-                          {(need.ngo?.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "ashakiran")}@sbi
+                          {resolvedUpiId}
                         </p>
                         <a
-                          href={`upi://pay?pa=${(need.ngo?.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "ashakiran")}@sbi&pn=${encodeURIComponent(need.ngo?.name || "NGO")}&am=${effective}&cu=INR&tn=Lokahita_${need.id}`}
+                          href={upiUri}
                           className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-marigold/15 px-2.5 py-1 text-[0.68rem] font-semibold text-saffron hover:bg-marigold/30"
                         >
                           <Smartphone className="h-3 w-3" /> Tap to open in UPI App
@@ -466,7 +472,8 @@ export default function RazorpayCheckoutModal({
                       Submit Receipt ({inr(effective)})
                     </button>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             )}
 

@@ -40,14 +40,14 @@ const STEPS = [
   {
     icon: ScanSearch,
     num: "02",
-    title: "AI structures it",
-    text: "The extraction engine parses category, urgency, quantity, geo and skills, then embeds it into a 384-dim vector index.",
+    title: "Smart understanding",
+    text: "Lokahita automatically identifies the category, urgency, quantity, location, and helpful skills from one plain sentence.",
   },
   {
     icon: Waypoints,
     num: "03",
-    title: "The match engine ranks",
-    text: "0.5·meaning + 0.2·proximity + 0.2·urgency + 0.1·skills. Every donor and volunteer sees their highest-leverage acts first.",
+    title: "Thoughtful matching",
+    text: "Every donor and volunteer sees the most relevant, urgent, and nearby causes first — never sorted by ad spend.",
   },
   {
     icon: BadgeCheck,
@@ -253,13 +253,13 @@ export default function HomePage({ stats, featuredNeeds }: { stats: Stats; featu
       {/* ======================= HOW IT WORKS ======================= */}
       <section id="how" className="relative mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <SectionHeading
-          overline="The workflow engine"
+          overline="How Lokahita works"
           title={
             <>
-              Every lifecycle is a <em className="display-italic text-leaf">state machine</em>, not a promise.
+              Every step is <em className="display-italic text-leaf">verified</em>, not just a promise.
             </>
           }
-          sub="Four constrained lifecycles — verification, needs, donations, volunteer matches — each with guards at every transition. Nothing skips a state; everything leaves an audit trail."
+          sub="From NGO verification and need posting to donations and field proof — nothing skips a step, and everything leaves a clear record."
         />
         <Stagger className="mt-16 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {STEPS.map((s) => (
@@ -431,7 +431,7 @@ export default function HomePage({ stats, featuredNeeds }: { stats: Stats; featu
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mx-auto mt-6 max-w-xl text-[0.95rem] font-medium text-night/70">
-              Give money, give goods, give an afternoon. The engine routes it, the state machine guards it, the proof confirms it.
+              Give money, give goods, give an afternoon. We match it carefully, verify every step, and share real proof from the field.
             </p>
           </Reveal>
           <Reveal delay={0.18}>

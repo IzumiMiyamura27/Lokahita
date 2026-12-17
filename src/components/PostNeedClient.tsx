@@ -8,7 +8,6 @@ import {
   BadgeCheck,
   CalendarDays,
   Check,
-  Database,
   FileText,
   Loader2,
   MapPin,
@@ -54,10 +53,10 @@ interface AiResult {
 }
 
 const ANALYZE_STAGES = [
-  "Reading intent…",
-  "Extracting entities…",
-  "Scoring urgency…",
-  "Embedding into the vector index…",
+  "Reading your request…",
+  "Identifying category & quantity…",
+  "Checking urgency & location…",
+  "Preparing your need card…",
 ];
 
 type Phase = "draft" | "analyzing" | "preview" | "published";
@@ -387,24 +386,6 @@ export default function PostNeedClient() {
                     {skills.length === 0 && <span className="text-[0.72rem] text-ink/40">None required</span>}
                   </div>
 
-                  {/* vector fingerprint */}
-                  <div className="mt-6 rounded-xl bg-night p-4 text-foam">
-                    <p className="flex items-center gap-2 text-[0.62rem] font-bold tracking-[0.18em] text-marigold uppercase">
-                      <Database className="h-3 w-3" /> Vector fingerprint · {ai.vector.dim} dims · {ai.vector.collection}
-                    </p>
-                    <div className="mt-3 flex h-10 items-end gap-[3px]">
-                      {ai.vector.preview.map((v, i) => (
-                        <motion.span
-                          key={i}
-                          initial={{ height: 2 }}
-                          animate={{ height: `${Math.max(6, Math.abs(v) * 100)}%` }}
-                          transition={{ delay: i * 0.025, duration: 0.5 }}
-                          className={`w-full rounded-sm ${v >= 0 ? "bg-marigold/80" : "bg-leaf-2/80"}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
                   {/* Monetary (FUNDS) Campaign Verification Guard & Direct UPI Settings */}
                   {category === "FUNDS" && ngo && !ngo.isVerified && (
                     <div className="mt-5 rounded-2xl border border-terra/30 bg-terra/10 p-4 text-xs">
@@ -510,7 +491,7 @@ export default function PostNeedClient() {
                     Your structured need card appears here after AI analysis.
                   </p>
                   <p className="mt-3 flex items-center gap-2 text-[0.68rem] text-ink/35">
-                    Category · urgency · quantity · geo · deadline · skills · 384-dim embedding
+                    Category · urgency · quantity · location · deadline · skills
                   </p>
                 </motion.div>
               )}

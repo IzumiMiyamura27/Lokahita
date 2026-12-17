@@ -81,8 +81,11 @@ export async function POST(req: Request) {
     category?: NeedCategory | null;
     maxDistanceKm?: number | null;
     limit?: number;
+    rankAll?: boolean;
     conversation?: Array<{ role?: string; text?: string }>;
   } | null;
+
+  const rankAll = body?.rankAll === true;
 
   const query = (body?.query ?? "").trim().slice(0, 2000);
   const conversationHistory = Array.isArray(body?.messages) ? body!.messages : [];
@@ -116,7 +119,7 @@ export async function POST(req: Request) {
     ? retrieveSyntheticDemoNeeds(retrievalQuery, 3)
     : [];
 
-  if (/\b(account|sign.?up|register|log ?in|sign ?in|password)\b/i.test(query)) {
+  if (!rankAll && /\b(account|sign.?up|register|log ?in|sign ?in|password)\b/i.test(query)) {
     const reply = /\b(create|make|new|register|sign.?up)\b/i.test(query)
       ? "To make an account, choose Create account in the site menu. Choose Donor if you want to give or volunteer, or NGO if you represent an organisation. Add your name and email, then set a password. If you already registered, choose Sign in instead. If something goes wrong, tell me the message on the screen—please don’t share your password."
       : "Choose Sign in from the site menu. If you’re trying to make a new account, choose Create account instead. Tell me what message you see if it still won’t let you in, but please don’t share your password.";
@@ -128,7 +131,7 @@ export async function POST(req: Request) {
   );
   const unknownDonationFollowUp = (isDonationOffer(query) && !donationIntent)
     || (priorUnknownOffer && isLocationOnlyMessage(query));
-  if (unknownDonationFollowUp) {
+  if (!rankAll && unknownDonationFollowUp) {
     const knownCity = cityMentioned(query);
     const prompt =
       `You are Lokahita's warm, plain-language giving assistant. The visitor is offering an item or help type that does not match the app's current donation categories. ` +
@@ -155,7 +158,7 @@ export async function POST(req: Request) {
   }
 
   // Keep ordinary conversation out of the need matcher and let Gemini answer it in context.
-  if (!isNeedSearch(retrievalQuery)) {
+  if (!rankAll && !isNeedSearch(retrievalQuery)) {
     const publicPrompt = publicAidRequests.length
       ? `${buildConversationPrompt(query, conversation)}\n\nPUBLIC AID REQUEST LISTINGS (these are procurement/tender records, not verified charity donation appeals; status may have changed):\n${publicAidContext}\nUse only these facts and include the original source link when relevant.`
       : buildConversationPrompt(query, conversation);
@@ -183,8 +186,8 @@ export async function POST(req: Request) {
     });
   }
 
-  // Preferred path: delegate to the Python service when it is deployed.
-  if (remoteAiEnabled()) {
+  // Preferred path: delegate to the Python service when it is deployed (skip when ranking the Explore grid against DB IDs).
+  if (!rankAll && remoteAiEnabled()) {
     const remote = await callAiService<Record<string, unknown>>("/ai/match-search", {
       query,
       messages: conversationHistory,
@@ -202,16 +205,14 @@ export async function POST(req: Request) {
       syntheticDemoNeeds: demoMatches,
     });
     if (remote) {
-      const remoteMatches = Array.isArray(remote.matches) ? remote.matches : [];
-      if (remoteMatches.length === 0 && demoMatches.length > 0) {
-        return Response.json({
-          ...remote,
-          reply: `For this demo, I found ${demoMatches.length} fictional sample listing${demoMatches.length === 1 ? "" : "s"}. They are not real NGOs or active donation requests. Which one would you like to explore?`,
-          demoMatches,
-          meta: { ...(remote.meta as Record<string, unknown> ?? {}), demoData: true },
-        });
+      const remoteMatches = Array.isArray(remote.matches) ? (remote.matches as Array<{ id?: string }>) : [];
+      const uuidRx = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const allRealUuids = remoteMatches.length > 0 && remoteMatches.every((m) => typeof m?.id === "string" && uuidRx.test(m.id));
+      if (allRealUuids) {
+        return Response.json({ ...remote, demoMatches: [], meta: { ...(remote.meta as Record<string, unknown> ?? {}), demoData: false } });
       }
-      return Response.json({ ...remote, demoMatches: [], meta: { ...(remote.meta as Record<string, unknown> ?? {}), demoData: false } });
+      // Otherwise fall through to live PostgreSQL retrieval so chatbot cards always link to real UUIDs
+      // and broad donation queries (e.g. "donate some money") still return active DB needs.
     }
   }
 
@@ -306,16 +307,30 @@ export async function POST(req: Request) {
       if (isDonationOrFundsQuery && item.category === "FUNDS") {
         boosted = Math.min(1, boosted + 0.35);
       }
+      if (rankAll) {
+        if (requestedCategory && item.category === requestedCategory) {
+          boosted = Math.min(1, boosted + 0.25);
+        }
+        if (
+          requestedCity &&
+          (item.locationCity.toLowerCase().includes(requestedCity.toLowerCase()) ||
+            item.title.toLowerCase().includes(requestedCity.toLowerCase()))
+        ) {
+          boosted = Math.min(1, boosted + 0.25);
+        }
+      }
       return { item, distanceKm, signals, finalScore: boosted };
     })
     .filter((r) => {
-      if (requestedCategory && r.item.category !== requestedCategory) return false;
-      if (requestedCity && !r.item.locationCity.toLowerCase().includes(requestedCity.toLowerCase())) return false;
+      if (!rankAll) {
+        if (requestedCategory && r.item.category !== requestedCategory) return false;
+        if (requestedCity && !r.item.locationCity.toLowerCase().includes(requestedCity.toLowerCase())) return false;
+      }
       if (body?.maxDistanceKm != null && r.distanceKm > body.maxDistanceKm) return false;
       return true;
     })
     .sort((a, b) => b.finalScore - a.finalScore)
-    .slice(0, limit);
+    .slice(0, rankAll ? 50 : limit);
 
   const bestCosine = scored.length ? Math.max(...scored.map((s) => s.signals.cosine)) : 0;
   pipeline.push(stage("Cosine Similarity", `best similarity ${bestCosine.toFixed(4)}`));

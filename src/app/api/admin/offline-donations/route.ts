@@ -11,12 +11,18 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   const sessionUser = await getSessionUser();
-  if (!sessionUser || sessionUser.role !== "ADMIN") {
+  if (!sessionUser) {
+    return Response.json({ error: "Admin access required", authRequired: true }, { status: 401 });
+  }
+  if (sessionUser.role !== "ADMIN") {
     return Response.json({ error: "Admin access required" }, { status: 403 });
   }
 
   const url = new URL(req.url);
-  const statusFilter = url.searchParams.get("status") || "PENDING";
+  const statusFilter = (url.searchParams.get("status") || "PENDING").toUpperCase();
+  if (!["PENDING", "SUCCESS", "FAILED"].includes(statusFilter)) {
+    return Response.json({ error: "status must be PENDING, SUCCESS, or FAILED" }, { status: 422 });
+  }
 
   const rows = await db
     .select({

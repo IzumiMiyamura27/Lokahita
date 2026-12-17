@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, RotateCcw, Send, X } from "lucide-react";
+import { ArrowUpRight, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import Link from "next/link";
 import { URGENCY_META, type Urgency } from "@/lib/constants";
 import { ProgressBar } from "./ui-bits";
@@ -139,20 +139,16 @@ export default function RagChatbotOverlay() {
 
   return (
     <>
-      {/* Floating trigger */}
+      {/* Floating trigger — simple minimal chat icon */}
       <motion.button
         onClick={() => setOpen((v) => !v)}
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         transition={{ delay: 1, type: "spring", damping: 14 }}
-        className="group fixed right-5 bottom-5 z-[65] flex h-13 items-center gap-2.5 overflow-hidden rounded-2xl border border-marigold/45 bg-night px-4 text-foam shadow-lift transition-all hover:scale-105 hover:border-marigold md:right-8 md:bottom-8"
-        aria-label="Ask Lokahita"
+        className="fixed right-5 bottom-5 z-[65] grid h-13 w-13 place-items-center rounded-full border border-marigold/40 bg-night text-marigold shadow-lift transition-transform hover:scale-105 hover:border-marigold md:right-8 md:bottom-8"
+        aria-label="Open chat assistant"
       >
-        <span className="relative grid h-7 w-7 place-items-center rounded-lg bg-marigold text-[0.68rem] font-extrabold tracking-wider text-night">
-          {open ? <X className="h-4 w-4" /> : "AI"}
-          {!open && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 animate-pulse-dot rounded-full border-2 border-night bg-leaf-2" />}
-        </span>
-        {!open && <span className="hidden pr-0.5 text-[0.78rem] font-semibold tracking-wide sm:inline">Ask Lokahita</span>}
+        {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
       </motion.button>
 
       <AnimatePresence>

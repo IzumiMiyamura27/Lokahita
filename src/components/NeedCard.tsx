@@ -23,7 +23,7 @@ export interface NeedDTO {
   deadline?: string | null;
   raisedInPaise?: number;
   requiredSkills?: string[];
-  ngo?: { id: string; name: string; city: string; isVerified: boolean; badge: string };
+  ngo?: { id: string; name: string; city: string; isVerified: boolean; badge: string; upiId?: string | null; upiQrUrl?: string | null };
 }
 
 export default function NeedCard({

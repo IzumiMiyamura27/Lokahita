@@ -12,8 +12,10 @@ import {
   HandHeart,
   HeartHandshake,
   Loader2,
+  LocateFixed,
   Lock,
   Mail,
+  MapPin,
   ShieldCheck,
   User,
   UserPlus,
@@ -47,6 +49,10 @@ export default function RegisterClient() {
   const [show, setShow] = useState(false);
   const [role, setRole] = useState<Role>("DONOR");
   const [city, setCity] = useState("Mumbai");
+  const [locality, setLocality] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationMsg, setLocationMsg] = useState("");
   const [skills, setSkills] = useState<string[]>(["Teaching"]);
   const [adminCode, setAdminCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,6 +60,58 @@ export default function RegisterClient() {
   const [success, setSuccess] = useState("");
 
   const strength = password.length === 0 ? 0 : password.length < 8 ? 1 : /[A-Z]/.test(password) && /\d/.test(password) ? 3 : 2;
+
+  function detectLocation() {
+    if (!navigator.geolocation) {
+      setLocationMsg("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocating(true);
+    setLocationMsg("");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setCoords({ lat, lng });
+        // Find nearest known city as default
+        let nearest = CITIES[0];
+        let bestDist = Infinity;
+        for (const c of CITIES) {
+          const d = Math.hypot(c.lat - lat, c.lng - lng);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = c;
+          }
+        }
+        setCity(nearest.name);
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+            { headers: { Accept: "application/json" } },
+          );
+          if (res.ok) {
+            const geo = (await res.json()) as {
+              address?: { suburb?: string; neighbourhood?: string; city_district?: string; city?: string; town?: string; state_district?: string };
+            };
+            const area = geo.address?.suburb || geo.address?.neighbourhood || geo.address?.city_district || "";
+            const detectedCity = geo.address?.city || geo.address?.town || geo.address?.state_district || "";
+            const matchedCity = CITIES.find((c) => detectedCity.toLowerCase().includes(c.name.toLowerCase()));
+            if (matchedCity) setCity(matchedCity.name);
+            if (area) setLocality(area);
+          }
+        } catch {
+          // Reverse geocoding is optional; coordinates and nearest city are already set
+        }
+        setLocationMsg(`GPS location captured (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
+        setLocating(false);
+      },
+      () => {
+        setLocationMsg("Could not access GPS — please select your city and area manually.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +122,18 @@ export default function RegisterClient() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, role, city, skills, adminCode }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          role,
+          city,
+          locality: role === "DONOR" || role === "NGO" ? locality : undefined,
+          lat: role === "DONOR" || role === "NGO" ? coords?.lat : undefined,
+          lng: role === "DONOR" || role === "NGO" ? coords?.lng : undefined,
+          skills,
+          adminCode,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Registration failed");
@@ -82,6 +151,7 @@ export default function RegisterClient() {
 
   return (
     <AuthShell
+      layout="stacked"
       overline="Join Lokahita"
       heading={
         <>
@@ -170,7 +240,11 @@ export default function RegisterClient() {
             <label className="mb-1.5 block text-[0.66rem] font-semibold tracking-widest text-ink/50 uppercase">City</label>
             <select
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={(e) => {
+                setCity(e.target.value);
+                setCoords(null);
+                setLocationMsg("");
+              }}
               className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3.5 text-sm font-medium outline-none focus:border-marigold"
             >
               {CITIES.map((c) => (
@@ -179,6 +253,44 @@ export default function RegisterClient() {
             </select>
           </div>
         </div>
+
+        {(role === "DONOR" || role === "NGO") && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            className="rounded-2xl border border-ink/12 bg-parch/45 p-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="register-locality" className="text-[0.66rem] font-semibold tracking-widest text-ink/55 uppercase">
+                {role === "NGO" ? "Organisation Location / Area" : "Your Location / Area"}
+              </label>
+              <button
+                type="button"
+                onClick={detectLocation}
+                disabled={locating}
+                className="inline-flex items-center gap-1.5 rounded-full bg-night px-3 py-1 text-[0.68rem] font-semibold text-foam transition-colors hover:bg-saffron disabled:opacity-50"
+              >
+                {locating ? <Loader2 className="h-3 w-3 animate-spin" /> : <LocateFixed className="h-3 w-3 text-marigold" />}
+                {locating ? "Detecting..." : "Use my location"}
+              </button>
+            </div>
+            <div className="relative mt-2">
+              <MapPin className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-saffron" />
+              <input
+                id="register-locality"
+                value={locality}
+                onChange={(e) => setLocality(e.target.value)}
+                placeholder={`Locality or area in ${city} (e.g. ${CITIES.find((c) => c.name === city)?.localities[0] ?? "Andheri"})`}
+                className="w-full rounded-xl border border-ink/10 bg-cream py-2.5 pr-4 pl-10 text-sm font-medium outline-none placeholder:text-ink/35 focus:border-marigold"
+              />
+            </div>
+            {locationMsg && (
+              <p className={`mt-1.5 text-[0.68rem] font-medium ${coords ? "text-leaf" : "text-terra"}`}>
+                {locationMsg}
+              </p>
+            )}
+          </motion.div>
+        )}
 
         <div>
           <label className="mb-1.5 block text-[0.66rem] font-semibold tracking-widest text-ink/50 uppercase">Password</label>

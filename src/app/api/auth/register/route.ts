@@ -32,6 +32,9 @@ export async function POST(req: Request) {
     password?: string;
     role?: Role;
     city?: string;
+    locality?: string;
+    lat?: number;
+    lng?: number;
     skills?: string[];
     adminCode?: string;
   } | null;
@@ -50,6 +53,16 @@ export async function POST(req: Request) {
 
   const selectedCity = sanitizeText(body?.city);
   const city = CITIES.find((c) => c.name === selectedCity) ?? CITIES[0];
+  const locality = sanitizeText(body?.locality);
+  const cityLabel = locality ? `${locality}, ${city.name}` : city.name;
+  const lat =
+    typeof body?.lat === "number" && Number.isFinite(body.lat) && body.lat >= -90 && body.lat <= 90
+      ? body.lat
+      : city.lat;
+  const lng =
+    typeof body?.lng === "number" && Number.isFinite(body.lng) && body.lng >= -180 && body.lng <= 180
+      ? body.lng
+      : city.lng;
   const skills = sanitizeStringArray(body?.skills).slice(0, 6);
   const { salt, hash } = hashPassword(password);
 
@@ -64,7 +77,7 @@ export async function POST(req: Request) {
     user = (
       await db
         .update(users)
-        .set({ passwordHash: hash, passwordSalt: salt, name, role, city: city.name, lat: city.lat, lng: city.lng, skills })
+        .set({ passwordHash: hash, passwordSalt: salt, name, role, city: cityLabel, lat, lng, skills })
         .where(eq(users.id, existing[0].id))
         .returning()
     )[0];
@@ -72,7 +85,7 @@ export async function POST(req: Request) {
     user = (
       await db
         .insert(users)
-        .values({ name, email, role, city: city.name, lat: city.lat, lng: city.lng, skills, passwordHash: hash, passwordSalt: salt })
+        .values({ name, email, role, city: cityLabel, lat, lng, skills, passwordHash: hash, passwordSalt: salt })
         .returning()
     )[0];
   }
@@ -87,9 +100,9 @@ export async function POST(req: Request) {
         name,
         registeredName: name,
         mission: "Dedicated to social welfare and community empowerment.",
-        city: city.name,
-        lat: city.lat,
-        lng: city.lng,
+        city: cityLabel,
+        lat,
+        lng,
         isVerified: false,
         badge: "NONE",
       });

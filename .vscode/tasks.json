@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Maven: Compile Backend",
+      "type": "shell",
+      "command": "mvn -f backend/pom.xml -DskipTests compile",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$maven"]
+    },
+    {
+      "label": "Maven: Run Spring Boot Backend",
+      "type": "shell",
+      "command": "mvn -f backend/pom.xml spring-boot:run",
+      "problemMatcher": []
+    }
+  ]
+}

@@ -29,7 +29,7 @@ interface RadarResponse {
   organisations: Organisation[];
 }
 
-const RADIUS_OPTIONS = [5, 10, 20, 50];
+const RADIUS_OPTIONS = [2, 5, 10, 20];
 const SIZE = 440;
 const CENTRE = SIZE / 2;
 const MAX_R = CENTRE - 26;

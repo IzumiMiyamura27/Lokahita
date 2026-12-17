@@ -42,12 +42,15 @@ function toDTO(need: typeof needs.$inferSelect, ngo: typeof ngos.$inferSelect): 
     deadline: need.deadline?.toISOString() ?? null,
     raisedInPaise: need.raisedInPaise,
     requiredSkills: need.requiredSkills ?? [],
-    ngo: { id: ngo.id, name: ngo.name, city: ngo.city, isVerified: ngo.isVerified, badge: ngo.badge },
+    ngo: { id: ngo.id, name: ngo.name, city: ngo.city, isVerified: ngo.isVerified, badge: ngo.badge, upiId: ngo.upiId, upiQrUrl: ngo.upiQrUrl },
   };
 }
 
 export default async function NeedDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    notFound();
+  }
 
   const rows = await db
     .select({ need: needs, ngo: ngos })
@@ -175,8 +178,8 @@ export default async function NeedDetailPage({ params }: { params: Promise<{ id:
                     ))}
                   </div>
                 )}
-                <p className="mt-5 border-t border-foam/10 pt-4 font-mono text-[0.66rem] text-foam/40">
-                  vector: 384 dims · collection “ngo_needs” · embedded at publish time
+                <p className="mt-5 border-t border-foam/10 pt-4 text-[0.7rem] text-foam/50">
+                  Organized automatically for instant donor & volunteer matching
                 </p>
               </div>
             )}
@@ -269,7 +272,7 @@ export default async function NeedDetailPage({ params }: { params: Promise<{ id:
                 <ShieldCheck className="h-3.5 w-3.5" /> Integrity guarantees
               </p>
               <ul className="mt-4 space-y-2.5 text-[0.76rem] text-foam/65">
-                <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> Payments settle via Razorpay orders, HMAC-verified server-side.</li>
+                <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> Payments are processed securely through Razorpay and verified before confirmation.</li>
                 <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> A payment acknowledgement is available after a successful donation.</li>
                 <li className="flex gap-2"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-marigold" /> At 100%, the need cannot close without invoices + geo-tagged photos.</li>
               </ul>

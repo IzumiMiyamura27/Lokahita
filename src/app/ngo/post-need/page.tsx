@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Post a need",
-  description: "Type one plain sentence; the extraction engine structures, scores and vector-indexes it for instant matching.",
+  description: "Describe what your NGO needs in one plain sentence; Lokahita organizes it for instant donor and volunteer matching.",
 };
 
 export default function PostNeedPage() {

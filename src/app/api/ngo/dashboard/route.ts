@@ -14,8 +14,14 @@ export async function GET(req: Request) {
   if (!sessionUser || sessionUser.role !== "NGO") {
     return Response.json({ error: "Sign in with an NGO account to open the portal", authRequired: true }, { status: 401 });
   }
-  const ngo = await primaryNgo(url.searchParams.get("ngoId"), sessionUser);
-  if (!ngo) return Response.json({ error: "NGO not found" }, { status: 404 });
+  const requestedNgoId = url.searchParams.get("ngoId");
+  const ngo = await primaryNgo(requestedNgoId, sessionUser);
+  if (!ngo) {
+    return Response.json(
+      { error: requestedNgoId ? "Forbidden: you can only view your own NGO dashboard" : "NGO not found" },
+      { status: requestedNgoId ? 403 : 404 },
+    );
+  }
 
   const [verification, ngoNeeds, ngoDonations, ngoVolunteers] = await Promise.all([
     latestVerificationForNgo(ngo.id),

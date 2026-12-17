@@ -57,6 +57,11 @@ export async function GET() {
 
 /** POST /api/verifications — NGO submits the verification wizard (DRAFT → PENDING_VERIFICATION after AI pre-screen). */
 export async function POST(req: Request) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "NGO") {
+    return Response.json({ error: "Sign in with an NGO account to submit verification", authRequired: true }, { status: 401 });
+  }
+
   const body = (await req.json().catch(() => null)) as {
     orgName?: string;
     registeredName?: string;
@@ -70,6 +75,8 @@ export async function POST(req: Request) {
     doc80gUrl?: string;
     docPanUrl?: string;
     docRegCertUrl?: string;
+    upiId?: string;
+    upiQrUrl?: string;
   } | null;
 
   if (!body?.registeredName || !body.panNumber || !body.darpanId || !body.bankAccountHolderName) {
@@ -79,13 +86,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const sessionUser = await getSessionUser();
-  if (!sessionUser || sessionUser.role !== "NGO") {
-    return Response.json({ error: "Sign in with an NGO account to submit verification", authRequired: true }, { status: 401 });
-  }
-
   const screen = prescreenNgoDocumentInputsOf(body);
-  const city = CITIES.find((c) => c.name.toLowerCase() === (body.city ?? "").toLowerCase()) ?? CITIES[0];
+  const rawCity = (body.city ?? "").trim();
+  const matchedCity = CITIES.find(
+    (c) =>
+      c.name.toLowerCase() === rawCity.toLowerCase() ||
+      rawCity.toLowerCase().includes(c.name.toLowerCase()),
+  );
 
   const owned = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);
   const ngo = owned[0];
@@ -95,9 +102,11 @@ export async function POST(req: Request) {
     name: body.orgName?.trim() || body.registeredName,
     registeredName: body.registeredName,
     mission: body.mission ?? "",
-    city: city.name,
-    lat: city.lat,
-    lng: city.lng,
+    city: rawCity || matchedCity?.name || ngo.city,
+    lat: matchedCity?.lat ?? ngo.lat,
+    lng: matchedCity?.lng ?? ngo.lng,
+    ...(body.upiId?.trim() ? { upiId: body.upiId.trim() } : {}),
+    ...(body.upiQrUrl?.trim() ? { upiQrUrl: body.upiQrUrl.trim() } : {}),
   }).where(eq(ngos.id, ngo.id));
 
   const [verification] = await db

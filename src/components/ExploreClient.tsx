@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, Hourglass, LayoutGrid, LocateFixed, Search, Sparkles, Wand2, X } from "lucide-react";
+import { BadgeCheck, Hourglass, LayoutGrid, Search, Sparkles, Wand2, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_META, URGENCY_META, type NeedCategory, type Urgency } from "@/lib/constants";
 import NeedCard, { type NeedDTO } from "./NeedCard";
 import RazorpayCheckoutModal from "./RazorpayCheckoutModal";
@@ -17,7 +17,6 @@ export default function ExploreClient() {
   const [loadError, setLoadError] = useState("");
   const [category, setCategory] = useState<NeedCategory | "ALL">("ALL");
   const [urgency, setUrgency] = useState<Urgency | null>(null);
-  const [radius, setRadius] = useState(2000);
   const [donateNeed, setDonateNeed] = useState<NeedDTO | null>(null);
   const [volunteerNeed, setVolunteerNeed] = useState<NeedDTO | null>(null);
   const [toast, setToast] = useState("");
@@ -53,8 +52,7 @@ export default function ExploreClient() {
   const filtered = useMemo(() => {
     const base = all
       .filter((n) => category === "ALL" || n.category === category)
-      .filter((n) => !urgency || n.urgency === urgency)
-      .filter((n) => (n.distanceKm ?? 0) <= radius);
+      .filter((n) => !urgency || n.urgency === urgency);
     if (rankMap) {
       return [...base].sort((a, b) => {
         const ra = rankMap.get(a.id)?.rank ?? 999;
@@ -63,7 +61,7 @@ export default function ExploreClient() {
       });
     }
     return base.sort((a, b) => b.urgency.localeCompare(a.urgency) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-  }, [all, category, urgency, radius, rankMap]);
+  }, [all, category, urgency, rankMap]);
 
   async function rankGrid() {
     const q = query.trim();
@@ -76,7 +74,7 @@ export default function ExploreClient() {
       const res = await fetch("/api/ai/match-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, limit: 50 }),
+        body: JSON.stringify({ query: q, limit: 50, rankAll: true }),
       });
       const data = await res.json();
       const map = new Map<string, { rank: number; score: number }>();
@@ -84,7 +82,7 @@ export default function ExploreClient() {
         map.set(m.id, { rank: i + 1, score: m.finalScore });
       });
       setRankMap(map.size > 0 ? map : null);
-      setToast(map.size > 0 ? `Grid re-ranked by the match engine · top match ${Math.round((data.matches[0]?.finalScore ?? 0) * 100)}%` : "No semantic matches — try broader words");
+      setToast(map.size > 0 ? `Updated with your best matches · top match ${Math.round((data.matches[0]?.finalScore ?? 0) * 100)}%` : "No close matches found — try broader words");
       setTimeout(() => setToast(""), 4200);
       document.getElementById("explore-grid")?.scrollIntoView({ behavior: "smooth" });
     } finally {
@@ -132,10 +130,10 @@ export default function ExploreClient() {
             </div>
             <button
               onClick={askLokahita}
-              title="Ask the RAG assistant"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ink/12 text-ink/60 transition-all hover:border-marigold hover:text-saffron"
+              title="Ask Lokahita"
+              className="shrink-0 rounded-full border border-ink/12 px-3.5 py-2 text-[0.75rem] font-semibold text-ink/70 transition-all hover:border-marigold hover:text-saffron"
             >
-              <Sparkles className="h-4 w-4" />
+              Ask
             </button>
             <button
               onClick={rankGrid}
@@ -153,7 +151,7 @@ export default function ExploreClient() {
               onClick={() => { setRankMap(null); setQuery(""); }}
               className="mt-3 flex items-center gap-1.5 rounded-full bg-marigold/15 px-3.5 py-1.5 text-[0.7rem] font-bold text-saffron"
             >
-              Semantic ranking active · {rankMap.size} matches — clear <X className="h-3 w-3" />
+              Smart matching active · {rankMap.size} matches — clear <X className="h-3 w-3" />
             </motion.button>
           )}
         </div>
@@ -193,23 +191,6 @@ export default function ExploreClient() {
               </button>
             ))}
           </div>
-
-          <div className="ml-auto flex items-center gap-3">
-            <LocateFixed className="h-4 w-4 text-saffron" />
-            <input
-              type="range"
-              min={1}
-              max={2000}
-              value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))}
-              className="proximity w-40 md:w-52"
-              style={{ ["--fill" as never]: `${(radius / 2000) * 100}%` }}
-              aria-label="Proximity radius"
-            />
-            <span className="w-20 shrink-0 text-[0.74rem] font-semibold text-ink/60">
-              {radius} {radius >= 2000 ? "+ km" : "km"}
-            </span>
-          </div>
         </div>
       </section>
 
@@ -224,9 +205,9 @@ export default function ExploreClient() {
         ) : shown.length === 0 ? (
           <div className="rounded-[1.4rem] border border-dashed border-ink/20 bg-cream/60 px-8 py-20 text-center">
             <Hourglass className="mx-auto h-8 w-8 text-ink/30" />
-            <p className="font-display mt-4 text-2xl text-ink/60">Nothing inside this circle yet.</p>
+            <p className="font-display mt-4 text-2xl text-ink/60">No matching needs found.</p>
             <p className="mx-auto mt-2 max-w-sm text-sm text-ink/50">
-              Widen the proximity slider or clear the urgency filter — needs are arriving constantly.
+              Clear the category or urgency filter — needs are arriving constantly.
             </p>
           </div>
         ) : (

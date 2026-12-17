@@ -98,6 +98,7 @@ export default function LoginClient() {
 
   return (
     <AuthShell
+      layout="split"
       overline="Member access"
       heading={
         <>

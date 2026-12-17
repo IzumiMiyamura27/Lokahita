@@ -35,7 +35,10 @@ async function ensureUser(email: string, name: string, role: "NGO" | "DONOR" | "
 export async function primaryNgo(ngoId?: string | null, sessionUser?: User | null): Promise<Ngo | null> {
   if (ngoId) {
     const byId = await db.select().from(ngos).where(eq(ngos.id, ngoId)).limit(1);
-    if (byId[0]) return byId[0];
+    if (byId[0] && (!sessionUser || sessionUser.role === "ADMIN" || byId[0].userId === sessionUser.id)) {
+      return byId[0];
+    }
+    if (sessionUser?.role === "NGO") return null;
   }
   if (sessionUser?.role === "NGO") {
     const owned = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);

@@ -132,3 +132,11 @@ npm run build && npm start
 | `AI_SERVICE_URL`                          | FastAPI base URL (enables the Python pipeline)      |
 | `GEMINI_API_KEY`                          | Gemini reply generation                             |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Live payment orders and signatures                  |
+
+## Test Accounts (Local Dev)
+
+| Role  | Name            | Email                 | Password    | Location            |
+| ----- | --------------- | --------------------- | ----------- | ------------------- |
+| Donor | Test Donor      | `donor@lokahita.test` | `Test@1234` | Bandra West, Mumbai |
+| NGO   | Test Relief NGO | `ngo@lokahita.test`   | `Test@1234` | Kothrud, Pune       |
+| Admin | Test Admin      | `admin@lokahita.test` | `Test@1234` | Mumbai              |

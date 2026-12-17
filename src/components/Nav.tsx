@@ -8,6 +8,7 @@ import { BadgeCheck, ChevronDown, Layers, LogOut, Menu, ShieldCheck, Sparkles, U
 import { ThemeToggleButton } from "./theme-toggle";
 
 const PUBLIC_LINKS = [
+  { href: "/", label: "Home" },
   { href: "/explore", label: "Explore" },
   { href: "/radar", label: "Radar" },
   { href: "/ngos", label: "Organisations" },
@@ -141,7 +142,7 @@ export default function Nav() {
               key={l.href}
               href={l.href}
               className={`link-sweep text-[0.8rem] font-medium tracking-[0.14em] uppercase transition-colors ${
-                pathname.startsWith(l.href) ? "text-saffron" : "text-ink/70 hover:text-ink"
+                (l.href === "/" ? pathname === "/" : pathname.startsWith(l.href)) ? "text-saffron" : "text-ink/70 hover:text-ink"
               }`}
             >
               {l.label}

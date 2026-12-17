@@ -96,9 +96,9 @@ export default function NeedDetailClient({ need, related }: { need: NeedDTO; rel
       {related.length > 0 && (
         <div className="mt-10 lg:col-span-2 lg:-mx-0">
           <h2 className="font-display text-[1.7rem] font-medium">
-            Semantically <em className="display-italic text-saffron">adjacent</em> needs
+            Similar <em className="display-italic text-saffron">active</em> needs
           </h2>
-          <p className="mt-1 text-[0.78rem] text-ink/45">k-NN over 384-dim embeddings — nearest by meaning.</p>
+          <p className="mt-1 text-[0.78rem] text-ink/45">Other open appeals supporting a related cause.</p>
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {related.map((n, i) => (
               <NeedCard key={n.id} need={n} index={i} onDonate={setDonateNeed} onVolunteer={setVolunteerNeed} />

@@ -15,11 +15,17 @@ export const dynamic = "force-dynamic";
  * and emails receipt PDF to the donor.
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-
   const sessionUser = await getSessionUser();
-  if (!sessionUser || sessionUser.role !== "ADMIN") {
+  if (!sessionUser) {
+    return Response.json({ error: "Admin access required", authRequired: true }, { status: 401 });
+  }
+  if (sessionUser.role !== "ADMIN") {
     return Response.json({ error: "Admin access required" }, { status: 403 });
+  }
+
+  const { id } = await ctx.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return Response.json({ error: "Invalid donation ID format" }, { status: 400 });
   }
 
   const body = (await req.json().catch(() => null)) as {

@@ -3,6 +3,7 @@ package in.lokahita;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 /**
  * Lokahita core backend.
@@ -15,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan
+@EnableJpaRepositories(basePackages = "in.lokahita.repository", considerNestedRepositories = true)
 public class LokahitaBackendApplication {
     public static void main(String[] args) {
         SpringApplication.run(LokahitaBackendApplication.class, args);

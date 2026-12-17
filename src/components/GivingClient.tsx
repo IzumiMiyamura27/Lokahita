@@ -120,29 +120,36 @@ export default function GivingClient() {
 
   return (
     <div className="relative">
-      {/* hero */}
-      <section className="relative overflow-hidden bg-night pt-32 pb-28 text-foam md:pt-40">
-        <div className="blockprint pointer-events-none absolute inset-0 text-marigold/20" />
-        <div className="pointer-events-none absolute -top-1/4 right-[-8%] h-[26rem] w-[26rem] rounded-full bg-marigold/12 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-5 md:px-8">
-          <p className="text-[0.7rem] font-semibold tracking-[0.3em] text-marigold uppercase">Impact passport</p>
-          <h1 className="font-display mt-4 text-[2.6rem] leading-[1.02] font-medium text-balance md:text-[3.6rem]">
-            {donor.name.split(" ")[0]}, here is your <em className="display-italic text-marigold">ledger of good</em>.
-          </h1>
-          <p className="mt-4 max-w-lg text-[0.92rem] text-foam/60">
-            Every payment&apos;s confirmation and donation receipt are kept in this account ledger.
-          </p>
-          <Stagger className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-[1.6rem] border border-foam/10 bg-foam/10 md:grid-cols-4">
+      {/* hero — light-mode friendly header so fixed navbar stays 100% legible */}
+      <section className="relative border-b border-ink/10 bg-gradient-to-b from-parch/75 to-paper pt-32 pb-14 md:pt-40">
+        <div className="mx-auto max-w-7xl px-5 md:px-8">
+          <div>
+            <p className="text-[0.7rem] font-semibold tracking-[0.3em] text-saffron uppercase">Impact passport</p>
+            <h1 className="font-display mt-3 text-[2.5rem] leading-[1.04] font-medium text-balance text-ink md:text-[3.4rem]">
+              {donor.name.split(" ")[0]}, here is your <em className="display-italic text-saffron">ledger of good</em>.
+            </h1>
+            <p className="mt-4 max-w-lg text-[0.92rem] text-ink/65">
+              Every payment confirmation and donation receipt is kept in your personal account ledger.
+            </p>
+          </div>
+
+          <Stagger className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
               { icon: IndianRupee, v: <CountUp to={Math.round(totals.totalGivenInPaise / 100)} prefix="₹" />, l: "Total contributed" },
-              { icon: Receipt, v: <CountUp to={totals.receiptCount} />, l: "Payment receipts" },
               { icon: Layers, v: <CountUp to={totals.needsHelped} />, l: "Needs helped" },
-              { icon: FileText, v: <CountUp to={totals.receiptCount} />, l: "Receipts on file" },
+              { icon: Receipt, v: <CountUp to={totals.receiptCount} />, l: "Payment receipts" },
+              { icon: FileText, v: totals.financialYear, l: "Financial year", raw: true },
             ].map((t) => (
-              <motion.div key={t.l} variants={staggerItem} className="bg-night-2/90 p-6 backdrop-blur md:p-8">
-                <t.icon className="h-4.5 w-4.5 text-marigold" />
-                <p className="font-display mt-3 text-[1.9rem] leading-none font-medium md:text-[2.3rem]">{t.v}</p>
-                <p className="mt-2 text-[0.62rem] font-semibold tracking-widest text-foam/45 uppercase">{t.l}</p>
+              <motion.div
+                key={t.l}
+                variants={staggerItem}
+                className="rounded-2xl border border-ink/12 bg-cream p-6 shadow-card"
+              >
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-night text-marigold">
+                  <t.icon className="h-4 w-4" />
+                </span>
+                <p className="font-display mt-4 text-[1.9rem] leading-none font-medium text-ink md:text-[2.2rem]">{t.v}</p>
+                <p className="mt-2 text-[0.64rem] font-semibold tracking-widest text-ink/50 uppercase">{t.l}</p>
               </motion.div>
             ))}
           </Stagger>
@@ -161,8 +168,8 @@ export default function GivingClient() {
             }
             sub="Download a payment acknowledgement for each successful donation. This is not Form 10BE."
           />
-          <Link href="/explore" className="group flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron">
-            Give again <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          <Link href="/explore" className="group flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift">
+            Explore needs <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
         </div>
 

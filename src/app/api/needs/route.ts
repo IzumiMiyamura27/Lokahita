@@ -67,6 +67,8 @@ export async function GET(req: Request) {
       city: ngo.city,
       isVerified: ngo.isVerified,
       badge: ngo.badge,
+      upiId: ngo.upiId,
+      upiQrUrl: ngo.upiQrUrl,
     },
   }));
 
@@ -94,6 +96,7 @@ export async function POST(req: Request) {
     category?: NeedCategory;
     urgency?: Urgency;
     quantity?: number;
+    quantityRequired?: number;
     unit?: string;
     locationCity?: string;
     deadlineDays?: number;
@@ -105,18 +108,18 @@ export async function POST(req: Request) {
     upiQrUrl?: string;
   } | null;
 
-  const rawText = sanitizeText(body?.rawText);
-  const title = sanitizeText(body?.title);
-  const category = body?.category;
-  const quantity = Number(body?.quantity);
-
-  if (!rawText || !category || !quantity || !title) {
-    return Response.json({ error: "title, rawText, category and quantity are required" }, { status: 422 });
-  }
-
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.role !== "NGO") {
     return Response.json({ error: "Sign in with an NGO account to publish a need", authRequired: true }, { status: 401 });
+  }
+
+  const rawText = sanitizeText(body?.rawText);
+  const title = sanitizeText(body?.title);
+  const category = body?.category;
+  const quantity = Number(body?.quantity ?? body?.quantityRequired);
+
+  if (!rawText || !category || !Number.isFinite(quantity) || quantity <= 0 || !title) {
+    return Response.json({ error: "title, rawText, category and quantity are required" }, { status: 422 });
   }
 
   try {

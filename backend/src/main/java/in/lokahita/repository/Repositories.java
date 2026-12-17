@@ -2,9 +2,9 @@ package in.lokahita.repository;
 
 import in.lokahita.domain.*;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,25 +25,29 @@ public final class Repositories {
 
     public interface NgoVerificationRepository extends JpaRepository<NgoVerification, UUID> {
         List<NgoVerification> findByNgoIdOrderByCreatedAtDesc(UUID ngoId);
+        List<NgoVerification> findAllByOrderByCreatedAtDesc();
 
-        @Query("select v from NgoVerification v order by " +
-               "case when v.status = in.lokahita.domain.Enums$VerificationStatus.PENDING_VERIFICATION then 0 " +
-               "when v.status = in.lokahita.domain.Enums$VerificationStatus.RESUBMISSION_REQUIRED then 1 else 2 end, " +
-               "v.createdAt desc")
-        List<NgoVerification> findQueue();
+        default List<NgoVerification> findQueue() {
+            return findAllByOrderByCreatedAtDesc().stream()
+                .sorted(Comparator.comparingInt(v ->
+                    v.getStatus() == Enums.VerificationStatus.PENDING_VERIFICATION ? 0 :
+                    v.getStatus() == Enums.VerificationStatus.RESUBMISSION_REQUIRED ? 1 : 2))
+                .toList();
+        }
     }
 
     public interface NeedRepository extends JpaRepository<Need, UUID> {
         List<Need> findByNgoIdOrderByCreatedAtDesc(UUID ngoId);
+        List<Need> findByStatusInOrderByCreatedAtDesc(Collection<Enums.NeedStatus> statuses);
+        List<Need> findByIdNotAndStatusIn(UUID excludeId, Collection<Enums.NeedStatus> statuses);
 
-        @Query("select n from Need n where n.status in " +
-               "(in.lokahita.domain.Enums$NeedStatus.OPEN, in.lokahita.domain.Enums$NeedStatus.PARTIALLY_FULFILLED) " +
-               "order by n.createdAt desc")
-        List<Need> findOpenNeeds();
+        default List<Need> findOpenNeeds() {
+            return findByStatusInOrderByCreatedAtDesc(List.of(Enums.NeedStatus.OPEN, Enums.NeedStatus.PARTIALLY_FULFILLED));
+        }
 
-        @Query("select n from Need n where n.id <> :excludeId and n.status in " +
-               "(in.lokahita.domain.Enums$NeedStatus.OPEN, in.lokahita.domain.Enums$NeedStatus.PARTIALLY_FULFILLED)")
-        List<Need> findCandidatesExcluding(@Param("excludeId") UUID excludeId);
+        default List<Need> findCandidatesExcluding(UUID excludeId) {
+            return findByIdNotAndStatusIn(excludeId, List.of(Enums.NeedStatus.OPEN, Enums.NeedStatus.PARTIALLY_FULFILLED));
+        }
     }
 
     public interface DonationRepository extends JpaRepository<Donation, UUID> {
@@ -51,8 +55,10 @@ public final class Repositories {
         List<Donation> findByNeedIdOrderByCreatedAtDesc(UUID needId);
         List<Donation> findByDonorIdOrderByCreatedAtDesc(UUID donorId);
         List<Donation> findByNgoIdOrderByCreatedAtDesc(UUID ngoId);
+        long countByStatus(Enums.DonationStatus status);
 
-        @Query("select count(d) from Donation d where d.status = in.lokahita.domain.Enums$DonationStatus.SUCCESS")
-        long countSuccessful();
+        default long countSuccessful() {
+            return countByStatus(Enums.DonationStatus.SUCCESS);
+        }
     }
 }

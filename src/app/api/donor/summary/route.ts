@@ -11,6 +11,9 @@ export async function GET() {
   if (!donor) {
     return Response.json({ error: "Please sign in to view your giving ledger", authRequired: true }, { status: 401 });
   }
+  if (donor.role === "NGO") {
+    return Response.json({ error: "Donor giving ledger is only available for donor accounts" }, { status: 403 });
+  }
 
   const rows = await db
     .select({ donation: donations, need: needs, ngo: ngos })
