@@ -7,6 +7,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import RagChatbotOverlay from "@/components/RagChatbotOverlay";
 import Providers from "@/components/providers";
+import { I18nProvider } from "@/components/I18nProvider";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -60,10 +61,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${fraunces.variable} ${space.variable}`} suppressHydrationWarning>
       <body className="bg-paper text-ink antialiased grain">
         <Providers>
-          <Nav />
-          <main>{children}</main>
-          <Footer />
-          <RagChatbotOverlay />
+          <I18nProvider>
+            <Nav />
+            <main>{children}</main>
+            <Footer />
+            <RagChatbotOverlay />
+          </I18nProvider>
         </Providers>
       </body>
     </html>

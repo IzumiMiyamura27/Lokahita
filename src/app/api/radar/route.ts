@@ -105,6 +105,8 @@ export async function GET(req: Request) {
         id: entry.id,
         name: entry.name,
         city: entry.city,
+        lat: entry.lat,
+        lng: entry.lng,
         isVerified: entry.isVerified,
         mission: entry.mission,
         distanceKm: Math.round(distanceKm * 100) / 100,

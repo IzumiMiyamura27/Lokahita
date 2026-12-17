@@ -26,6 +26,7 @@ import {
 import { CATEGORIES, CATEGORY_META, CITIES, URGENCY_META, type NeedCategory, type Urgency } from "@/lib/constants";
 import { CategoryIcon } from "./ui-bits";
 import { Reveal } from "./motion";
+import LocationPicker from "./LocationPicker";
 
 const EXAMPLES = [
   "Need 40 blankets and 20 sweaters in Andheri, Mumbai before Friday",
@@ -75,6 +76,9 @@ export default function PostNeedClient() {
   const [urgency, setUrgency] = useState<Urgency>("MEDIUM");
   const [quantity, setQuantity] = useState(50);
   const [city, setCity] = useState("Mumbai");
+  const [address, setAddress] = useState("");
+  const [lat, setLat] = useState(19.076);
+  const [lng, setLng] = useState(72.8777);
   const [deadlineDays, setDeadlineDays] = useState(14);
   const [skills, setSkills] = useState<string[]>([]);
   const [published, setPublished] = useState<{ id: string; status: string } | null>(null);
@@ -152,6 +156,8 @@ export default function PostNeedClient() {
           quantity,
           unit: ai?.unit ?? "unit",
           locationCity: city,
+          latitude: lat,
+          longitude: lng,
           deadlineDays,
           requiredSkills: skills,
           aiExtraction: ai ? JSON.parse(JSON.stringify(ai.extraction)) : undefined,
@@ -370,6 +376,26 @@ export default function PostNeedClient() {
                       </div>
                       <p className="mt-1 text-center text-[0.62rem] text-ink/45">from today</p>
                     </div>
+                  </div>
+
+                  {/* location picker */}
+                  <div className="mt-5">
+                    <p className="mb-2 flex items-center gap-1.5 text-[0.64rem] font-semibold tracking-widest text-ink/45 uppercase">
+                      <MapPin className="h-3 w-3" /> Pin exact delivery / need location
+                    </p>
+                    <LocationPicker
+                      address={address}
+                      city={city}
+                      lat={lat}
+                      lng={lng}
+                      mapHeightClass="h-44"
+                      onChange={(picked) => {
+                        setAddress(picked.address);
+                        setCity(picked.city);
+                        setLat(picked.lat);
+                        setLng(picked.lng);
+                      }}
+                    />
                   </div>
 
                   {/* skills */}

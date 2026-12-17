@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { CITIES } from "@/lib/constants";
 import AuthShell from "./AuthShell";
+import LocationPicker from "./LocationPicker";
 
 type Role = "DONOR" | "NGO" | "ADMIN";
 
@@ -258,34 +259,26 @@ export default function RegisterClient() {
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
-            className="rounded-2xl border border-ink/12 bg-parch/45 p-3.5"
+            className="space-y-3 rounded-2xl border border-ink/12 bg-parch/45 p-3.5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="register-locality" className="text-[0.66rem] font-semibold tracking-widest text-ink/55 uppercase">
-                {role === "NGO" ? "Organisation Location / Area" : "Your Location / Area"}
-              </label>
-              <button
-                type="button"
-                onClick={detectLocation}
-                disabled={locating}
-                className="inline-flex items-center gap-1.5 rounded-full bg-night px-3 py-1 text-[0.68rem] font-semibold text-foam transition-colors hover:bg-saffron disabled:opacity-50"
-              >
-                {locating ? <Loader2 className="h-3 w-3 animate-spin" /> : <LocateFixed className="h-3 w-3 text-marigold" />}
-                {locating ? "Detecting..." : "Use my location"}
-              </button>
-            </div>
-            <div className="relative mt-2">
-              <MapPin className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-saffron" />
-              <input
-                id="register-locality"
-                value={locality}
-                onChange={(e) => setLocality(e.target.value)}
-                placeholder={`Locality or area in ${city} (e.g. ${CITIES.find((c) => c.name === city)?.localities[0] ?? "Andheri"})`}
-                className="w-full rounded-xl border border-ink/10 bg-cream py-2.5 pr-4 pl-10 text-sm font-medium outline-none placeholder:text-ink/35 focus:border-marigold"
-              />
-            </div>
+            <label className="block text-[0.66rem] font-semibold tracking-widest text-ink/55 uppercase">
+              {role === "NGO" ? "Organisation Location / Area" : "Your Location / Area"}
+            </label>
+            <LocationPicker
+              address={locality}
+              city={city}
+              lat={coords?.lat ?? CITIES.find((c) => c.name === city)?.lat ?? 19.076}
+              lng={coords?.lng ?? CITIES.find((c) => c.name === city)?.lng ?? 72.8777}
+              mapHeightClass="h-44"
+              onChange={(picked) => {
+                setLocality(picked.address);
+                setCity(picked.city);
+                setCoords({ lat: picked.lat, lng: picked.lng });
+                setLocationMsg(`Pinned: ${picked.label || `${picked.address ? picked.address + ", " : ""}${picked.city}`}`);
+              }}
+            />
             {locationMsg && (
-              <p className={`mt-1.5 text-[0.68rem] font-medium ${coords ? "text-leaf" : "text-terra"}`}>
+              <p className={`text-[0.68rem] font-medium ${coords ? "text-leaf" : "text-terra"}`}>
                 {locationMsg}
               </p>
             )}
