@@ -12,7 +12,9 @@ import {
   ImagePlus,
   IndianRupee,
   Layers,
+  Loader2,
   MapPin,
+  PenLine,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -20,8 +22,10 @@ import {
   Timer,
   Trash2,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { daysLeft, formatDate, inrFromPaise } from "@/lib/format";
+import { CITIES } from "@/lib/constants";
 import type { NeedStatus } from "@/lib/constants";
 import NgoUtilizationUploadModal, { type ProofNeed } from "./NgoUtilizationUploadModal";
 import NgoUtilizationReportModal, { type ReportNeed } from "./NgoUtilizationReportModal";
@@ -93,6 +97,12 @@ export default function DashboardClient() {
   const [reportNeed, setReportNeed] = useState<ReportNeed | null>(null);
   const [ratingBusy, setRatingBusy] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editMission, setEditMission] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editCity, setEditCity] = useState("");
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -159,6 +169,41 @@ export default function DashboardClient() {
       setFeedback(error instanceof Error ? error.message : "Could not save the rating");
     } finally {
       setRatingBusy(null);
+    }
+  }
+
+  function openEditModal() {
+    if (!data) return;
+    setEditName(data.ngo.name);
+    setEditMission(data.ngo.mission);
+    setEditDescription(data.ngo.description);
+    setEditCity(data.ngo.city);
+    setEditModalOpen(true);
+  }
+
+  async function saveOrgDetails() {
+    setEditBusy(true);
+    setFeedback("");
+    try {
+      const res = await fetch("/api/ngo/dashboard", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName,
+          mission: editMission,
+          description: editDescription,
+          city: editCity,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error ?? "Could not update organisation details");
+      setFeedback("Organisation details updated successfully.");
+      setEditModalOpen(false);
+      await load();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not update organisation details");
+    } finally {
+      setEditBusy(false);
     }
   }
 
@@ -387,12 +432,21 @@ export default function DashboardClient() {
           animate={{ opacity: 1, y: 0 }}
           className="rounded-3xl border border-ink/10 bg-paper/60 p-6 shadow-card md:p-8"
         >
-          <header className="border-b border-ink/8 pb-5">
-            <p className="flex items-center gap-3 text-[0.7rem] font-semibold tracking-[0.32em] text-saffron uppercase">
-              <span className="h-px w-8 bg-saffron/50" />
-              About this organisation
-            </p>
-            <h2 className="font-display mt-2 text-2xl font-medium md:text-3xl">{ngo.name}</h2>
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-ink/8 pb-5">
+            <div>
+              <p className="flex items-center gap-3 text-[0.7rem] font-semibold tracking-[0.32em] text-saffron uppercase">
+                <span className="h-px w-8 bg-saffron/50" />
+                About this organisation
+              </p>
+              <h2 className="font-display mt-2 text-2xl font-medium md:text-3xl">{ngo.name}</h2>
+            </div>
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="flex items-center gap-2 rounded-full border border-ink/15 bg-cream px-4 py-2 text-[0.78rem] font-semibold text-ink transition-all hover:border-marigold hover:bg-marigold/10"
+            >
+              <PenLine className="h-3.5 w-3.5" /> Edit details
+            </button>
           </header>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div className="md:col-span-2">
@@ -577,6 +631,97 @@ export default function DashboardClient() {
 
       <NgoUtilizationUploadModal need={proofNeed} onClose={() => setProofNeed(null)} onUploaded={load} />
       <NgoUtilizationReportModal need={reportNeed} onClose={() => setReportNeed(null)} />
+
+      {/* Edit organisation details modal */}
+      <AnimatePresence>
+        {editModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-night/60 backdrop-blur-sm"
+            onClick={() => setEditModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-3xl border border-ink/10 bg-paper p-6 shadow-lift md:p-8"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl font-medium">Edit organisation details</h3>
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(false)}
+                  className="grid h-8 w-8 place-items-center rounded-full bg-ink/5 text-ink/60 transition-colors hover:bg-ink/10 hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-6 space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-[0.68rem] font-semibold tracking-widest text-ink/50 uppercase">Public name</label>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm font-medium outline-none focus:border-marigold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[0.68rem] font-semibold tracking-widest text-ink/50 uppercase">Mission (one line)</label>
+                  <input
+                    type="text"
+                    value={editMission}
+                    onChange={(e) => setEditMission(e.target.value)}
+                    className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm font-medium outline-none focus:border-marigold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[0.68rem] font-semibold tracking-widest text-ink/50 uppercase">About us (3-4 lines)</label>
+                  <textarea
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    rows={4}
+                    className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm font-medium outline-none focus:border-marigold resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[0.68rem] font-semibold tracking-widest text-ink/50 uppercase">City</label>
+                  <select
+                    value={editCity}
+                    onChange={(e) => setEditCity(e.target.value)}
+                    className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3 text-sm font-medium outline-none focus:border-marigold"
+                  >
+                    {CITIES.map((c) => (
+                      <option key={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(false)}
+                  className="rounded-full border border-ink/15 px-6 py-2.5 text-[0.8rem] font-semibold text-ink transition-colors hover:border-ink/35"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={saveOrgDetails}
+                  disabled={editBusy}
+                  className="flex items-center gap-2 rounded-full bg-night px-6 py-2.5 text-[0.8rem] font-semibold text-foam transition-all hover:bg-saffron disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {editBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                  Save changes
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

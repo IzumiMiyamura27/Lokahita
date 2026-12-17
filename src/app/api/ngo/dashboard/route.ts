@@ -3,6 +3,7 @@ import { donations, needs, ngoVerifications, ngos, users, volunteerMatches } fro
 import { getSessionUser } from "@/lib/auth";
 import { latestVerificationForNgo, primaryNgo } from "@/lib/demo";
 import { pct } from "@/lib/format";
+import { CITIES } from "@/lib/constants";
 import { desc, eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
@@ -132,3 +133,52 @@ export async function GET(req: Request) {
 
 /** Silences unused-import TS error for schema used only as type source. */
 export type { ngoVerifications };
+
+/** PATCH /api/ngo/dashboard — update NGO details (name, mission, description, city). */
+export async function PATCH(req: Request) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.role !== "NGO") {
+    return Response.json({ error: "Sign in with an NGO account to update organisation details", authRequired: true }, { status: 401 });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    name?: string;
+    mission?: string;
+    description?: string;
+    city?: string;
+  } | null;
+
+  if (!body) {
+    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const ngo = await primaryNgo(null, sessionUser);
+  if (!ngo) {
+    return Response.json({ error: "NGO not found" }, { status: 404 });
+  }
+
+  const rawCity = (body.city ?? "").trim();
+  const matchedCity = CITIES.find(
+    (c) =>
+      c.name.toLowerCase() === rawCity.toLowerCase() ||
+      rawCity.toLowerCase().includes(c.name.toLowerCase()),
+  );
+
+  const updates: Record<string, unknown> = {};
+  if (body.name?.trim()) updates.name = body.name.trim();
+  if (body.mission !== undefined) updates.mission = body.mission;
+  if (body.description !== undefined) updates.description = body.description;
+  if (rawCity) {
+    updates.city = rawCity || matchedCity?.name || ngo.city;
+    updates.lat = matchedCity?.lat ?? ngo.lat;
+    updates.lng = matchedCity?.lng ?? ngo.lng;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return Response.json({ error: "No valid fields to update" }, { status: 400 });
+  }
+
+  await db.update(ngos).set(updates).where(eq(ngos.id, ngo.id));
+
+  return Response.json({ success: true });
+}
