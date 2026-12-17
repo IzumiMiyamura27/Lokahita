@@ -57,6 +57,25 @@ function formatConversation(turns: ConversationTurn[]): string {
   return turns.slice(-8).map((turn) => `${turn.role === "user" ? "Visitor" : "Assistant"}: ${turn.text}`).join("\n");
 }
 
+function platformGuideReply(query: string): string | null {
+  if (/\b(payu|upi|payment|pay|checkout|receipt|80g)\b/i.test(query) && /\b(how|step|steps|way|use|work|pay)\b/i.test(query)) {
+    return "To donate: 1) Open any need and click Donate. 2) Choose PayU India (Cards / UPI) for instant gateway checkout, or Direct UPI (0% Fee) to scan/pay the NGO's UPI ID directly and submit your UTR/screenshot. 3) Once verified, your receipt and Seva Supporter badge appear in /giving.";
+  }
+  if (/\b(pledge|in-kind|item|volunteer|shift)\b/i.test(query) && /\b(how|step|steps|sign.?up|schedule)\b/i.test(query)) {
+    return "To pledge items or volunteer time: 1) Go to /explore and find a non-monetary need (Food, Clothing, Shelter, Disaster Relief, Water & Hygiene, or Volunteer Time). 2) Click Pledge (or Volunteer), enter quantity/hours, preferred date, and city. 3) Confirm to notify the NGO and unlock your supporter badge.";
+  }
+  if (/\b(save|bookmark|badge|badges|passport|giving)\b/i.test(query) && /\b(how|where|step|steps|see|view)\b/i.test(query)) {
+    return "You can click the Bookmark icon on any need card in /explore to save it for later. Visit /giving (Impact Passport) anytime to view your earned Impact Badges, giving quotes, total impact, and downloadable payment receipts.";
+  }
+  if (/\b(ngo|verify|verification|post need|dashboard|proof|cover photo)\b/i.test(query) && /\b(how|step|steps|do i|can i)\b/i.test(query)) {
+    return "For NGOs: 1) Complete verification at /ngo/verify with your NGO PAN (4th letter T/A/C/S), Darpan ID, documents, and bank details. 2) Publish needs at /ngo/post-need and pin the exact location on the map. 3) Track donations and upload your cover photo at /ngo/dashboard, then submit invoices and geo-tagged photos to close fulfilled needs.";
+  }
+  if (/\b(language|hindi|marathi|tamil|settings|location|map)\b/i.test(query) && /\b(how|change|set|step|steps|where)\b/i.test(query)) {
+    return "To update your language or location: open /settings from the menu (or use the language switcher in the top bar) to pick your preferred Indian language and auto-detect or pin your city.";
+  }
+  return null;
+}
+
 function buildConversationPrompt(query: string, turns: ConversationTurn[]): string {
   return `You are Lokahita's friendly giving assistant. Talk like a thoughtful, warm person: natural, brief, and easy to understand. Never mention software, AI, search systems, or technical terms. Do not claim to be human or to have personal experiences. Answer the visitor's latest message in context. If they are generally asking how to help, ask one simple follow-up about the cause, place, or whether they prefer to give goods, money, or time. If a need was already described in the recent chat, you may answer using only those details. Do not invent specific NGOs or current needs.\n\nRECENT CHAT:\n${formatConversation(turns) || "(This is the start of the chat.)"}\nVisitor: ${query}\nAssistant:`;
 }
@@ -159,6 +178,18 @@ export async function POST(req: Request) {
 
   // Keep ordinary conversation out of the need matcher and let Gemini answer it in context.
   if (!rankAll && !isNeedSearch(retrievalQuery)) {
+    const guide = platformGuideReply(query);
+    if (guide) {
+      return Response.json({
+        reply: guide,
+        matches: [],
+        publicAidRequests: [],
+        demoMatches: [],
+        donationType: null,
+        sentiment: analyseSentiment(query),
+        meta: { mode: "platform-guide", candidates: 0 },
+      });
+    }
     const publicPrompt = publicAidRequests.length
       ? `${buildConversationPrompt(query, conversation)}\n\nPUBLIC AID REQUEST LISTINGS (these are procurement/tender records, not verified charity donation appeals; status may have changed):\n${publicAidContext}\nUse only these facts and include the original source link when relevant.`
       : buildConversationPrompt(query, conversation);
@@ -290,7 +321,9 @@ export async function POST(req: Request) {
   const isDonationOrFundsQuery = /donate|money|fund|rupee|contribut|cash|sponsor|pay/i.test(query);
   const urgencyBoost = 0.15 * sentiment.urgency_signal;
 
-  const scored = candidatePool
+  const effectiveMaxDistanceKm = body?.maxDistanceKm ?? (requestedCity ? 25 : null);
+
+  const scoredAll = candidatePool
     .map((item) => {
       const distanceKm = haversineKm(lat, lng, item.lat, item.lng);
       const signals = multiSignalScore({
@@ -307,17 +340,15 @@ export async function POST(req: Request) {
       if (isDonationOrFundsQuery && item.category === "FUNDS") {
         boosted = Math.min(1, boosted + 0.35);
       }
-      if (rankAll) {
-        if (requestedCategory && item.category === requestedCategory) {
-          boosted = Math.min(1, boosted + 0.25);
-        }
-        if (
-          requestedCity &&
-          (item.locationCity.toLowerCase().includes(requestedCity.toLowerCase()) ||
-            item.title.toLowerCase().includes(requestedCity.toLowerCase()))
-        ) {
-          boosted = Math.min(1, boosted + 0.25);
-        }
+      if (
+        requestedCity &&
+        (item.locationCity.toLowerCase().includes(requestedCity.toLowerCase()) ||
+          item.title.toLowerCase().includes(requestedCity.toLowerCase()))
+      ) {
+        boosted = Math.min(1, boosted + 0.25);
+      }
+      if (rankAll && requestedCategory && item.category === requestedCategory) {
+        boosted = Math.min(1, boosted + 0.25);
       }
       return { item, distanceKm, signals, finalScore: boosted };
     })
@@ -326,9 +357,13 @@ export async function POST(req: Request) {
         if (requestedCategory && r.item.category !== requestedCategory) return false;
         if (requestedCity && !r.item.locationCity.toLowerCase().includes(requestedCity.toLowerCase())) return false;
       }
-      if (body?.maxDistanceKm != null && r.distanceKm > body.maxDistanceKm) return false;
       return true;
-    })
+    });
+
+  const geoFenced = effectiveMaxDistanceKm != null
+    ? scoredAll.filter((r) => r.distanceKm <= effectiveMaxDistanceKm)
+    : scoredAll;
+  const scored = (geoFenced.length > 0 ? geoFenced : scoredAll)
     .sort((a, b) => b.finalScore - a.finalScore)
     .slice(0, rankAll ? 50 : limit);
 
