@@ -14,6 +14,7 @@ import {
   Landmark,
   Loader2,
   QrCode,
+  Search,
   ShieldCheck,
   Stamp,
   UploadCloud,
@@ -102,7 +103,11 @@ export default function AdminClient() {
   const [modal, setModal] = useState<"approve" | "reject" | "request" | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bulkApproving, setBulkApproving] = useState(false);
   const [toast, setToast] = useState("");
+  const [ngoSearch, setNgoSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [cityFilter, setCityFilter] = useState<string>("ALL");
 
   // Offline Direct UPI donations state
   const [offlineItems, setOfflineItems] = useState<OfflineDonationItem[]>([]);
@@ -152,8 +157,42 @@ export default function AdminClient() {
     loadOffline();
   }, [load, loadOffline]);
 
-  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const cities = Array.from(new Set(items.map((i) => i.ngo.city).filter(Boolean))).sort();
+  const filteredItems = items.filter((item) => {
+    if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+    if (cityFilter !== "ALL" && item.ngo.city !== cityFilter) return false;
+    const q = ngoSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.ngo.name.toLowerCase().includes(q) ||
+      item.ngo.registeredName.toLowerCase().includes(q) ||
+      item.ngo.city.toLowerCase().includes(q) ||
+      (item.panNumber ?? "").toLowerCase().includes(q) ||
+      (item.darpanId ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  const selected = filteredItems.find((i) => i.id === selectedId) ?? filteredItems[0] ?? null;
   const pending = items.filter((i) => i.status === "PENDING_VERIFICATION" || i.status === "RESUBMISSION_REQUIRED").length;
+  const greenPendingCount = items.filter(
+    (i) => i.status === "PENDING_VERIFICATION" && (i.aiFuzzyMatchScore ?? 0) >= 85,
+  ).length;
+
+  async function bulkApproveGreen() {
+    setBulkApproving(true);
+    try {
+      const res = await fetch("/api/admin/verifications/bulk-approve", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Bulk approve failed");
+      setToast(`Bulk approved ${data.approvedCount} high-confidence NGO(s).`);
+      setTimeout(() => setToast(""), 5200);
+      await load();
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Bulk approve failed");
+    } finally {
+      setBulkApproving(false);
+    }
+  }
 
   const selectedOffline = offlineItems.find((i) => i.donation.id === selectedOfflineId) ?? null;
 
@@ -313,11 +352,101 @@ export default function AdminClient() {
               <div className="ring-track h-14 w-14 rounded-full" />
             </div>
           ) : (
-            <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+            <div className="space-y-6">
+              {/* Search & Filter bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-cream p-3.5 shadow-card">
+                <div className="relative min-w-[240px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink/40" />
+                  <input
+                    type="text"
+                    value={ngoSearch}
+                    onChange={(e) => setNgoSearch(e.target.value)}
+                    placeholder="Search NGO by name, city, PAN, or Darpan ID…"
+                    className="w-full rounded-xl border border-ink/12 bg-paper py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink/40 outline-none focus:border-marigold"
+                  />
+                  {ngoSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setNgoSearch("")}
+                      aria-label="Clear search"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-ink/45 hover:text-ink"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { key: "ALL", label: "All" },
+                    { key: "PENDING_VERIFICATION", label: "Pending" },
+                    { key: "RESUBMISSION_REQUIRED", label: "Resubmit" },
+                    { key: "VERIFIED", label: "Verified" },
+                    { key: "REJECTED", label: "Rejected" },
+                  ].map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      onClick={() => setStatusFilter(s.key)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                        statusFilter === s.key
+                          ? "bg-night text-foam shadow-sm"
+                          : "border border-ink/12 bg-paper text-ink/70 hover:border-marigold"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  value={cityFilter}
+                  onChange={(e) => setCityFilter(e.target.value)}
+                  aria-label="Filter NGOs by city"
+                  className="rounded-xl border border-ink/12 bg-paper px-3.5 py-2 text-xs font-semibold text-ink outline-none focus:border-marigold"
+                >
+                  <option value="ALL">All cities</option>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+
+                {greenPendingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={bulkApproveGreen}
+                    disabled={bulkApproving}
+                    className="flex items-center gap-1.5 rounded-full bg-leaf px-4 py-2 text-xs font-bold text-foam transition-all hover:opacity-90 disabled:opacity-50"
+                  >
+                    {bulkApproving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}
+                    Bulk Approve Green ({greenPendingCount})
+                  </button>
+                )}
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
               {/* queue list */}
               <div className="space-y-3">
-                {items.map((item) => {
-                  const active = item.id === selectedId;
+                {filteredItems.length === 0 ? (
+                  <div className="rounded-2xl border border-ink/10 bg-cream p-6 text-center shadow-card">
+                    <p className="text-sm font-medium text-ink/60">No NGOs match your search or filters.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNgoSearch("");
+                        setStatusFilter("ALL");
+                        setCityFilter("ALL");
+                      }}
+                      className="mt-3 rounded-full border border-ink/15 px-4 py-1.5 text-xs font-semibold text-saffron hover:border-marigold"
+                    >
+                      Reset filters
+                    </button>
+                  </div>
+                ) : (
+                  filteredItems.map((item) => {
+                  const active = selected?.id === item.id;
                   return (
                     <button
                       key={item.id}
@@ -340,7 +469,7 @@ export default function AdminClient() {
                       </div>
                     </button>
                   );
-                })}
+                }))}
               </div>
 
               {/* review panel */}
@@ -364,7 +493,19 @@ export default function AdminClient() {
                       </div>
                       <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 text-[0.8rem]">
                         <Detail k="PAN" v={selected.panNumber} mono />
-                        <Detail k="Darpan ID" v={selected.darpanId} mono />
+                        <div>
+                          <Detail k="Darpan ID" v={selected.darpanId} mono />
+                          {selected.darpanId && (
+                            <a
+                              href="https://ngodarpan.gov.in/index.php/search/"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-[0.66rem] font-semibold text-saffron hover:underline"
+                            >
+                              Verify on NGO Darpan <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
                         <Detail k="Bank IFSC" v={selected.bankIfsc} mono />
                         <Detail k="Account" v={selected.bankAccountNumber ? `••••${selected.bankAccountNumber.slice(-4)}` : null} mono />
                       </div>
@@ -470,6 +611,7 @@ export default function AdminClient() {
                   Select a file from the queue
                 </div>
               )}
+            </div>
             </div>
           )
         ) : (

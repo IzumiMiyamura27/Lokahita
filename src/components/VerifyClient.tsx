@@ -22,8 +22,8 @@ import {
 import { CITIES } from "@/lib/constants";
 import { Reveal } from "./motion";
 
-const PAN_REGEX = /^[A-Z]{3}[TSC][A-Z][0-9]{4}[A-Z]$/;
-const DARPAN_REGEX = /^IN\/[0-9]{4}\/[0-9]{7}$/;
+const PAN_REGEX = /^[A-Z]{3}[TACS][A-Z][0-9]{4}[A-Z]$/;
+const DARPAN_REGEX = /^[A-Z]{2}\/[0-9]{4}\/[0-9]{7}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 const STEPS = ["Organisation", "Identity", "Documents", "Bank & AI pre-screen"];
@@ -51,7 +51,12 @@ export default function VerifyClient() {
   const [city, setCity] = useState("Mumbai");
   const [pan, setPan] = useState("");
   const [darpan, setDarpan] = useState("");
-  const [docs, setDocs] = useState<Record<"80g" | "pan" | "reg", DocState | null>>({ "80g": null, pan: null, reg: null });
+  const [docs, setDocs] = useState<Record<"80g" | "pan" | "reg" | "darpan" | "darpan", DocState | null>>({
+    "80g": null,
+    pan: null,
+    reg: null,
+    darpan: null,
+  });
   const [accountNumber, setAccountNumber] = useState("");
   const [ifsc, setIfsc] = useState("");
   const [holder, setHolder] = useState("");
@@ -102,7 +107,7 @@ export default function VerifyClient() {
     }, 450);
   }, [step, holder, pan, darpan, ifsc, panOk, darpanOk, registeredName, docs]);
 
-  async function uploadDoc(kind: "80g" | "pan" | "reg", file: File) {
+  async function uploadDoc(kind: "80g" | "pan" | "reg" | "darpan", file: File) {
     setError("");
     setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", scan: 35, done: false } }));
     try {
@@ -139,6 +144,7 @@ export default function VerifyClient() {
           doc80gUrl: docs["80g"]?.url,
           docPanUrl: docs.pan?.url,
           docRegCertUrl: docs.reg?.url,
+          docDarpanUrl: docs.darpan?.url,
         }),
       });
       const data = await res.json();
@@ -271,21 +277,21 @@ export default function VerifyClient() {
                   <div className="space-y-5">
                     <StepTitle icon={<CreditCard className="h-4 w-4" />} title="Registry identifiers — validated live" />
                     <div>
-                      <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="Ten characters; the fourth character must be T, S or C." mono />
+                      <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="Ten characters; the fourth character must be T, A, C or S (not personal 'P')." mono />
                       <FormatNote
                         ok={panOk}
                         touched={pan.length > 0}
-                        okText="Valid PAN format — 4th character is T / S / C as required"
-                        badText="Format: 5 letters (4th must be T, S or C) + 4 digits + 1 letter"
+                        okText="Valid NGO PAN format — 4th character is T / A / C / S"
+                        badText="Format: 5 letters (4th must be T, A, C or S) + 4 digits + 1 letter"
                       />
                     </div>
                     <div>
-                      <Field label="NITI Aayog Darpan ID" value={darpan} onChange={(v) => setDarpan(v.toUpperCase())} hint="Use the registry format IN/YYYY/NNNNNNN." mono />
+                      <Field label="NITI Aayog Darpan ID" value={darpan} onChange={(v) => setDarpan(v.toUpperCase())} hint="Use the registry format State/YYYY/NNNNNNN (e.g. MH/2020/0012345)." mono />
                       <FormatNote
                         ok={darpanOk}
                         touched={darpan.length > 0}
-                        okText="Valid Darpan format — IN/YYYY/NNNNNNN"
-                        badText="Format: IN/ + 4 digits + / + 7 digits"
+                        okText="Valid Darpan format — State/YYYY/NNNNNNN"
+                        badText="Format: 2-letter State/IN + / + 4 digits + / + 7 digits"
                       />
                     </div>
                   </div>
@@ -297,6 +303,7 @@ export default function VerifyClient() {
                     <DocUploader kind="80g" label="80G certificate" desc="Income-tax exemption proof · enables donor receipts" doc={docs["80g"]} onPick={uploadDoc} panHint={pan} />
                     <DocUploader kind="pan" label="PAN card" desc="Must match the 80G holder" doc={docs.pan} onPick={uploadDoc} panHint={pan} />
                     <DocUploader kind="reg" label="Registration certificate" desc="Society / trust / section-8 deed" doc={docs.reg} onPick={uploadDoc} panHint={pan} />
+                    <DocUploader kind="darpan" label="NITI Aayog Darpan certificate (recommended)" desc="OCR verifies your Darpan ID & NGO name directly inside the PDF" doc={docs.darpan} onPick={uploadDoc} panHint={darpan} />
                   </div>
                 )}
 
@@ -450,11 +457,11 @@ function DocUploader({
   onPick,
   panHint,
 }: {
-  kind: "80g" | "pan" | "reg";
+  kind: "80g" | "pan" | "reg" | "darpan";
   label: string;
   desc: string;
   doc: DocState | null;
-  onPick: (kind: "80g" | "pan" | "reg", file: File) => void;
+  onPick: (kind: "80g" | "pan" | "reg" | "darpan", file: File) => void;
   panHint: string;
 }) {
   return (

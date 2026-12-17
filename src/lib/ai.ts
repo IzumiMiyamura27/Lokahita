@@ -5,9 +5,17 @@ import { fuzzyNameScore } from "./fuzzy";
 /* WORKFLOW STEP 2A — Automated NGO document pre-screening             */
 /* ================================================================== */
 
-export const PAN_REGEX = /^[A-Z]{3}[TSC][A-Z][0-9]{4}[A-Z]$/;
-export const DARPAN_REGEX = /^IN\/[0-9]{4}\/[0-9]{7}$/;
+export const PAN_REGEX = /^[A-Z]{3}[TACS][A-Z][0-9]{4}[A-Z]$/;
+export const GENERAL_PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+export const DARPAN_REGEX = /^[A-Z]{2}\/[0-9]{4}\/[0-9]{7}$/;
 export const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+const VALID_DARPAN_STATES = new Set([
+  "IN", "AP", "AR", "AS", "BR", "CG", "CH", "DD", "DL", "DN", "GA", "GJ",
+  "HP", "HR", "JH", "JK", "KA", "KL", "LA", "LD", "MH", "ML", "MN", "MP",
+  "MZ", "NL", "OD", "OR", "PB", "PY", "RJ", "SK", "TG", "TN", "TR", "TS",
+  "UK", "UP", "UT", "WB",
+]);
 
 export interface PrescreenInput {
   registeredName: string;
@@ -22,34 +30,66 @@ export interface PrescreenInput {
 
 export interface PrescreenResult {
   is_valid_format: boolean;
-  formats: { pan: boolean; darpan: boolean; ifsc: boolean };
+  formats: { pan: boolean; darpan: boolean; ifsc: boolean; personal_pan: boolean };
   fuzzy_match_score: number;
   ocr_verified: boolean;
   ocr_text: string;
   risk_level: "LOW" | "HIGH";
+  triage_lane: "GREEN" | "AMBER" | "RED";
+  triage_reasons: string[];
 }
 
 export function prescreenNgoDocuments(input: PrescreenInput): PrescreenResult {
-  const pan = PAN_REGEX.test(input.panNumber.trim().toUpperCase());
-  const darpan = DARPAN_REGEX.test(input.darpanId.trim().toUpperCase());
-  const ifsc = input.bankIfsc ? IFSC_REGEX.test(input.bankIfsc.trim().toUpperCase()) : true;
+  const cleanPan = input.panNumber.trim().toUpperCase();
+  const cleanDarpan = input.darpanId.trim().toUpperCase();
+  const cleanIfsc = input.bankIfsc ? input.bankIfsc.trim().toUpperCase() : "";
 
+  const isGeneralPan = GENERAL_PAN_REGEX.test(cleanPan);
+  const personalPan = isGeneralPan && cleanPan[3] === "P";
+  const pan = PAN_REGEX.test(cleanPan);
+
+  const darpanSyntax = DARPAN_REGEX.test(cleanDarpan);
+  const darpanParts = cleanDarpan.split("/");
+  const darpanStateOk = darpanSyntax && VALID_DARPAN_STATES.has(darpanParts[0]);
+  const darpanYear = Number(darpanParts[1]);
+  const currentYear = new Date().getFullYear();
+  const darpanYearOk = darpanSyntax && darpanYear >= 1950 && darpanYear <= currentYear;
+  const darpan = darpanSyntax && darpanStateOk && darpanYearOk;
+
+  const ifsc = cleanIfsc ? IFSC_REGEX.test(cleanIfsc) : true;
   const fuzzy = fuzzyNameScore(input.registeredName, input.bankAccountHolderName);
-
   const docsPresent = [input.doc80gUrl, input.docPanUrl, input.docRegCertUrl].filter(Boolean).length;
-  const ocrText = "Not performed: uploaded documents require manual review.";
-  const ocrVerified = false;
+
+  const reasons: string[] = [];
+  if (personalPan) reasons.push("Personal PAN (4th letter 'P') is not allowed for NGOs");
+  else if (!pan) reasons.push("Invalid NGO PAN format (must be Trust 'T', AOP 'A', or Sec-8 'C')");
+  if (!darpan) reasons.push("Invalid Darpan ID (expected valid State/Year/7-digit code, e.g. MH/2020/0012345)");
+  if (!ifsc) reasons.push("Invalid IFSC code format");
+  if (fuzzy < 65) reasons.push(`Low bank holder name match (${Math.round(fuzzy)}%)`);
+  if (docsPresent < 2) reasons.push("Fewer than 2 supporting documents attached");
 
   const isValidFormat = pan && darpan && ifsc;
-  const risk: "LOW" | "HIGH" = isValidFormat && fuzzy >= 80 && docsPresent >= 2 ? "LOW" : "HIGH";
+  const triage_lane: "GREEN" | "AMBER" | "RED" = !isValidFormat || fuzzy < 50
+    ? "RED"
+    : fuzzy >= 85 && docsPresent >= 2
+      ? "GREEN"
+      : "AMBER";
+
+  const risk: "LOW" | "HIGH" = triage_lane === "GREEN" ? "LOW" : "HIGH";
+  const ocrText =
+    reasons.length > 0
+      ? `Triage ${triage_lane}: ${reasons.join("; ")}.`
+      : `Triage ${triage_lane}: Format & name gates passed (${Math.round(fuzzy)}% match).`;
 
   return {
     is_valid_format: isValidFormat,
-    formats: { pan, darpan, ifsc },
+    formats: { pan, darpan, ifsc, personal_pan: personalPan },
     fuzzy_match_score: Math.round(fuzzy * 10) / 10,
-    ocr_verified: ocrVerified,
+    ocr_verified: false,
     ocr_text: ocrText,
     risk_level: risk,
+    triage_lane,
+    triage_reasons: reasons,
   };
 }
 
