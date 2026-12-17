@@ -143,6 +143,7 @@ export const ngoVerifications = pgTable(
     doc80gUrl: text("doc_80g_url"),
     docPanUrl: text("doc_pan_url"),
     docRegCertUrl: text("doc_reg_cert_url"),
+    docPassbookUrl: text("doc_passbook_url"),
     bankAccountNumber: varchar("bank_account_number", { length: 30 }),
     bankIfsc: varchar("bank_ifsc", { length: 16 }),
     bankAccountHolderName: varchar("bank_account_holder_name", { length: 220 }),

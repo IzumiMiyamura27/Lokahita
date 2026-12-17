@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -9,16 +9,20 @@ import {
   BadgeCheck,
   Building2,
   Check,
+  Clock,
   CreditCard,
   FileText,
   Landmark,
   Loader2,
-  ScanSearch,
+  RefreshCw,
+  ShieldAlert,
   ShieldCheck,
+  Sparkles,
   UploadCloud,
   X,
 } from "lucide-react";
 import { CITIES } from "@/lib/constants";
+import { formatDate } from "@/lib/format";
 import { Reveal } from "./motion";
 
 // NGO PAN: 5 letters, 4 digits, 1 letter; 4th letter is the entity type (T Trust, A AOP/BOI/Society, C Section 8 company).
@@ -27,21 +31,46 @@ const DARPAN_REGEX = /^[A-Z]{2}\/[0-9]{4}\/[0-9]{7}$/;
 const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
-const STEPS = ["Organisation", "Identity", "Documents", "Bank & AI pre-screen"];
+const STEPS = ["Organisation", "Identity", "Documents", "Bank Details"];
 
-interface ScreenResult {
-  is_valid_format: boolean;
-  formats: { pan: boolean; darpan: boolean; ifsc: boolean };
-  fuzzy_match_score: number;
-  ocr_verified: boolean;
-  risk_level: "LOW" | "HIGH";
-}
+type DocKind = "80g" | "pan" | "reg" | "passbook";
+
+const DOC_LABELS: Record<DocKind, string> = {
+  "80g": "80G certificate",
+  pan: "NGO PAN card",
+  reg: "Registration certificate",
+  passbook: "Bank passbook",
+};
 
 interface DocState {
   file: string;
   url: string;
-  scan: number; // 0..100
+  size: number;
+  type: string;
+  uploadedAt: string;
   done: boolean;
+}
+
+interface ExistingVerification {
+  ngoName: string;
+  isVerified: boolean;
+  status: string;
+  rejectionReason: string | null;
+  createdAt: string | null;
+  reviewedAt: string | null;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function fileTypeLabel(name: string, type: string): string {
+  if (type === "application/pdf" || name.toLowerCase().endsWith(".pdf")) return "PDF";
+  if (type.startsWith("image/")) return `Image (${type.replace("image/", "").toUpperCase()})`;
+  return name.split(".").pop()?.toUpperCase() ?? "File";
 }
 
 export default function VerifyClient() {
@@ -52,16 +81,16 @@ export default function VerifyClient() {
   const [city, setCity] = useState("Mumbai");
   const [pan, setPan] = useState("");
   const [darpan, setDarpan] = useState("");
-  const [docs, setDocs] = useState<Record<"80g" | "pan" | "reg", DocState | null>>({ "80g": null, pan: null, reg: null });
+  const [docs, setDocs] = useState<Record<DocKind, DocState | null>>({ "80g": null, pan: null, reg: null, passbook: null });
   const [accountNumber, setAccountNumber] = useState("");
   const [ifsc, setIfsc] = useState("");
   const [holder, setHolder] = useState("");
-  const [screen, setScreen] = useState<ScreenResult | null>(null);
-  const [screenBusy, setScreenBusy] = useState(false);
   const [submitted, setSubmitted] = useState<{ ngoId: string; verificationId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const [existing, setExisting] = useState<ExistingVerification | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [restart, setRestart] = useState(false);
 
   const panOk = PAN_REGEX.test(pan);
   const darpanOk = DARPAN_REGEX.test(darpan);
@@ -73,40 +102,43 @@ export default function VerifyClient() {
     orgName.trim().length >= 3 && registeredName.trim().length >= 3,
     panOk && darpanOk,
     docsReady,
-    accountOk && ifscOk && holder.trim().length >= 3,
+    accountOk && ifscOk && holder.trim().length >= 3 && Boolean(docs.passbook?.done),
   ][step];
 
-  // live server-side pre-screen as bank details settle
+  // load the NGO's latest verification so returning NGOs see their status first
   useEffect(() => {
-    if (step !== 3 || !panOk || !darpanOk || !holder.trim()) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setScreenBusy(true);
-      try {
-        const res = await fetch("/api/ai/verify-document", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            registeredName,
-            bankAccountHolderName: holder,
-            panNumber: pan,
-            darpanId: darpan,
-            bankIfsc: ifsc,
-            doc80gUrl: docs["80g"]?.url,
-            docPanUrl: docs.pan?.url,
-            docRegCertUrl: docs.reg?.url,
-          }),
-        });
-        setScreen(await res.json());
-      } finally {
-        setScreenBusy(false);
-      }
-    }, 450);
-  }, [step, holder, pan, darpan, ifsc, panOk, darpanOk, registeredName, docs]);
+    let alive = true;
+    fetch("/api/ngo/dashboard")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d?.ngo) return;
+        setOrgName(d.ngo.name ?? "");
+        setRegisteredName(d.ngo.registeredName ?? "");
+        setMission(d.ngo.mission ?? "");
+        if (d.ngo.city) setCity(d.ngo.city);
+        if (d.verification) {
+          setPan(d.verification.panNumber ?? "");
+          setDarpan(d.verification.darpanId ?? "");
+          setExisting({
+            ngoName: d.ngo.name,
+            isVerified: Boolean(d.ngo.isVerified),
+            status: d.verification.status,
+            rejectionReason: d.verification.rejectionReason ?? null,
+            createdAt: d.verification.createdAt ?? null,
+            reviewedAt: d.verification.reviewedAt ?? null,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => alive && setStatusLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  async function uploadDoc(kind: "80g" | "pan" | "reg", file: File) {
+  async function uploadDoc(kind: DocKind, file: File) {
     setError("");
-    setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", scan: 35, done: false } }));
+    setDocs((d) => ({ ...d, [kind]: { file: file.name, url: "", size: file.size, type: file.type, uploadedAt: "", done: false } }));
     try {
       const form = new FormData();
       form.set("kind", kind);
@@ -114,7 +146,7 @@ export default function VerifyClient() {
       const response = await fetch("/api/documents", { method: "POST", body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Document upload failed");
-      setDocs((d) => ({ ...d, [kind]: { file: data.name, url: data.url, scan: 100, done: true } }));
+      setDocs((d) => ({ ...d, [kind]: { file: data.name, url: data.url, size: data.size ?? file.size, type: file.type, uploadedAt: new Date().toISOString(), done: true } }));
     } catch (e) {
       setDocs((d) => ({ ...d, [kind]: null }));
       setError(e instanceof Error ? e.message : "Document upload failed");
@@ -141,6 +173,7 @@ export default function VerifyClient() {
           doc80gUrl: docs["80g"]?.url,
           docPanUrl: docs.pan?.url,
           docRegCertUrl: docs.reg?.url,
+          docPassbookUrl: docs.passbook?.url,
         }),
       });
       const data = await res.json();
@@ -162,27 +195,43 @@ export default function VerifyClient() {
           transition={{ type: "spring", damping: 13 }}
           className="grid h-20 w-20 place-items-center rounded-full bg-marigold text-night shadow-lift"
         >
-          <ShieldCheck className="h-9 w-9" />
+          <Sparkles className="h-9 w-9" />
         </motion.div>
-        <h1 className="font-display mt-7 text-4xl font-medium text-balance">Under review — beautifully filed.</h1>
-        <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-marigold/15 px-4 py-2 text-[0.7rem] font-bold tracking-[0.22em] text-saffron uppercase">
+        <h1 className="font-display mt-7 text-4xl font-medium text-balance">Thank you for registering on Lokahita!</h1>
+        <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink/70">
+          Welcome aboard, <span className="font-semibold text-ink">{orgName}</span>. Your registration has been received successfully.
+        </p>
+        <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-marigold/15 px-4 py-2 text-[0.72rem] font-bold tracking-[0.18em] text-saffron uppercase">
           <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-saffron" />
-          Status · PENDING_VERIFICATION
+          Approval by admin awaited
         </span>
         <p className="mt-5 max-w-md text-sm leading-relaxed text-ink/60">
-          {orgName} is in the admin queue with its AI pre-screen attached
-          {screen && <> (fuzzy match <span className="font-semibold text-ink">{screen.fuzzy_match_score}%</span>, risk {screen.risk_level})</>}.
-          An operations reviewer typically clears compliant files within a day.
+          Please wait for the verification process to complete. We will review your details and documents, and you can start posting needs once your NGO is approved.
         </p>
-        <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <Link href="/admin/verifications" className="rounded-full bg-night px-6 py-3 text-[0.82rem] font-semibold text-foam transition-all hover:bg-ink-2">
-            Peek at the admin queue
-          </Link>
-          <Link href="/ngo/post-need" className="rounded-full border border-ink/15 px-6 py-3 text-[0.82rem] font-semibold transition-colors hover:border-ink/35">
-            Draft your first need
-          </Link>
-        </div>
+        <Link href="/" className="mt-9 rounded-full bg-night px-7 py-3 text-[0.82rem] font-semibold text-foam transition-all hover:bg-saffron">
+          Go to home
+        </Link>
       </section>
+    );
+  }
+
+  if (statusLoading) {
+    return (
+      <div className="grid min-h-[70dvh] place-items-center pt-24">
+        <div className="ring-track h-14 w-14 rounded-full" />
+      </div>
+    );
+  }
+
+  if (existing && !restart) {
+    return (
+      <VerificationStatusPanel
+        existing={existing}
+        onRestart={() => {
+          setRestart(true);
+          setStep(0);
+        }}
+      />
     );
   }
 
@@ -196,7 +245,9 @@ export default function VerifyClient() {
             Prove who you are. <em className="display-italic text-leaf">Once.</em>
           </h1>
           <p className="mt-4 max-w-lg text-[0.92rem] leading-relaxed text-ink/60">
-            Format and name checks run as you type. An admin must inspect the uploaded originals; reviewed NGOs can post monetary requests.
+            {restart
+              ? "Update your details and upload fresh documents. Your new submission goes to the admin team for review."
+              : "Complete the four steps below. Our admin team reviews your details and documents before your NGO can post monetary requests."}
           </p>
         </Reveal>
 
@@ -271,23 +322,23 @@ export default function VerifyClient() {
 
                 {step === 1 && (
                   <div className="space-y-5">
-                    <StepTitle icon={<CreditCard className="h-4 w-4" />} title="Registry identifiers — validated live" />
+                    <StepTitle icon={<CreditCard className="h-4 w-4" />} title="NGO identity details" />
                     <div>
-                      <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="NGO PAN: 10 characters (5 letters, 4 digits, 1 letter). The 4th letter is the entity type: T (Trust), A (Society / AOP / BOI) or C (Section 8 company)." mono />
+                      <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="Note: enter the NGO's PAN details (organisation PAN), not a personal / individual PAN." mono />
                       <FormatNote
                         ok={panOk}
                         touched={pan.length > 0}
-                        okText="Valid NGO PAN format — e.g. AAATA1234A"
-                        badText="NGO PAN format: AAA[T/A/C]A9999A — 4th letter must be T (Trust), A (Society / AOP / BOI) or C (Section 8 company)"
+                        okText="The given PAN format is valid"
+                        badText="The given PAN format is invalid"
                       />
                     </div>
                     <div>
-                      <Field label="NITI Aayog Darpan ID" value={darpan} onChange={(v) => setDarpan(v.toUpperCase())} hint="Format: XX/YYYY/NNNNNNN (2-letter state code e.g. MH, KA, TN, or IN + / + 4 digits + / + 7 digits)." mono />
+                      <Field label="NITI Aayog Darpan ID" value={darpan} onChange={(v) => setDarpan(v.toUpperCase())} hint="Enter the Darpan ID exactly as shown on your NGO Darpan registration." mono />
                       <FormatNote
                         ok={darpanOk}
                         touched={darpan.length > 0}
-                        okText="Valid Darpan format — XX/YYYY/NNNNNNN"
-                        badText="Format: 2-letter state code (e.g. MH, KA, TN, IN) + / + 4 digits + / + 7 digits"
+                        okText="The given Darpan ID format is valid"
+                        badText="The given Darpan ID format is invalid"
                       />
                     </div>
                   </div>
@@ -295,16 +346,17 @@ export default function VerifyClient() {
 
                 {step === 2 && (
                   <div className="space-y-4">
-                    <StepTitle icon={<FileText className="h-4 w-4" />} title="Compliance documents — OCR’d on upload" />
-                    <DocUploader kind="80g" label="80G certificate" desc="Income-tax exemption proof · enables donor receipts" doc={docs["80g"]} onPick={uploadDoc} panHint={pan} />
-                    <DocUploader kind="pan" label="PAN card" desc="Must match the 80G holder" doc={docs.pan} onPick={uploadDoc} panHint={pan} />
-                    <DocUploader kind="reg" label="Registration certificate" desc="Society / trust / section-8 deed" doc={docs.reg} onPick={uploadDoc} panHint={pan} />
+                    <StepTitle icon={<FileText className="h-4 w-4" />} title="Compliance documents" />
+                    <DocUploader kind="80g" label="80G certificate" desc="Income-tax exemption proof · enables donor receipts (PDF or image)" doc={docs["80g"]} onPick={uploadDoc} />
+                    <DocUploader kind="pan" label="NGO PAN card" desc="Organisation PAN card (PDF or image)" doc={docs.pan} onPick={uploadDoc} />
+                    <DocUploader kind="reg" label="Registration certificate" desc="Society / trust / section-8 deed (PDF or image)" doc={docs.reg} onPick={uploadDoc} />
+                    <UploadedDocsSummary docs={docs} kinds={["80g", "pan", "reg"]} />
                   </div>
                 )}
 
                 {step === 3 && (
                   <div className="space-y-5">
-                    <StepTitle icon={<Landmark className="h-4 w-4" />} title="Bank linkage — the fuzzy-match moment" />
+                    <StepTitle icon={<Landmark className="h-4 w-4" />} title="Bank Details" />
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <Field label="Account number" value={accountNumber} onChange={(v) => setAccountNumber(v.replace(/[^\d]/g, ""))} hint="Format: 9 to 18 numeric digits (e.g. 50200041829017)." mono />
@@ -315,7 +367,9 @@ export default function VerifyClient() {
                         <FormatNote ok={ifscOk} touched={ifsc.length > 0} okText="Valid IFSC format — AAAA0XXXXXX" badText="Format: AAAA0XXXXXX (4 letters + 0 + 6 alphanumeric characters)" />
                       </div>
                     </div>
-                    <Field label="Account holder name" value={holder} onChange={setHolder} hint="Enter it exactly as printed in bank records; it is compared with the registered legal name." />
+                    <Field label="Account holder name" value={holder} onChange={setHolder} hint="Enter the name exactly as printed in your bank passbook." />
+                    <DocUploader kind="passbook" label="Bank passbook" desc="Front page of the passbook showing account number, IFSC and holder name (PDF or image)" doc={docs.passbook} onPick={uploadDoc} />
+                    <UploadedDocsSummary docs={docs} kinds={["passbook"]} />
                   </div>
                 )}
               </motion.div>
@@ -346,7 +400,7 @@ export default function VerifyClient() {
                   className="flex items-center gap-2 rounded-full bg-marigold px-6 py-3 text-[0.8rem] font-bold text-night transition-all hover:bg-marigold-2 hover:shadow-lift disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                  Submit for verification
+                  {restart ? "Submit re-verification" : "Submit for verification"}
                 </button>
               )}
             </div>
@@ -417,14 +471,12 @@ function DocUploader({
   desc,
   doc,
   onPick,
-  panHint,
 }: {
-  kind: "80g" | "pan" | "reg";
+  kind: DocKind;
   label: string;
   desc: string;
   doc: DocState | null;
-  onPick: (kind: "80g" | "pan" | "reg", file: File) => void;
-  panHint: string;
+  onPick: (kind: DocKind, file: File) => void;
 }) {
   return (
     <label className={`block cursor-pointer rounded-2xl border-2 border-dashed p-5 transition-all ${doc?.done ? "border-leaf/40 bg-leaf/5" : "border-ink/12 bg-paper hover:border-marigold"}`}>
@@ -441,21 +493,164 @@ function DocUploader({
         </div>
         {doc && !doc.done && (
           <div className="flex items-center gap-2 text-[0.68rem] font-semibold text-saffron">
-            <ScanSearch className="h-3.5 w-3.5 animate-pulse" /> OCR {Math.round(doc.scan)}%
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…
           </div>
         )}
       </div>
       {doc && !doc.done && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/8">
-          <div className="shimmer h-full rounded-full bg-marigold transition-all" style={{ width: `${doc.scan}%` }} />
+          <div className="shimmer h-full w-1/2 rounded-full bg-marigold transition-all" />
         </div>
       )}
       {doc?.done && (
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 flex items-center gap-1.5 text-[0.7rem] font-medium text-leaf">
           <BadgeCheck className="h-3.5 w-3.5" />
-          Encrypted upload complete — original file is available for manual review
+          Uploaded securely — click to replace the file
         </motion.p>
       )}
     </label>
+  );
+}
+
+function UploadedDocsSummary({ docs, kinds }: { docs: Record<DocKind, DocState | null>; kinds: DocKind[] }) {
+  const uploaded = kinds.filter((k) => docs[k]?.done);
+  return (
+    <div className="mt-2 rounded-2xl border border-ink/10 bg-paper p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-[0.68rem] font-semibold tracking-widest text-ink/50 uppercase">Uploaded document details</p>
+        <span className="text-[0.7rem] font-semibold text-ink/60">
+          {uploaded.length} of {kinds.length} uploaded
+        </span>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[0.78rem]">
+          <thead>
+            <tr className="border-b border-ink/10 text-[0.65rem] tracking-wider text-ink/45 uppercase">
+              <th className="py-2 pr-3 font-semibold">Document</th>
+              <th className="py-2 pr-3 font-semibold">File name</th>
+              <th className="py-2 pr-3 font-semibold">Type</th>
+              <th className="py-2 pr-3 font-semibold">Size</th>
+              <th className="py-2 font-semibold">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {kinds.map((k) => {
+              const d = docs[k];
+              return (
+                <tr key={k} className="border-b border-ink/5 last:border-0">
+                  <td className="py-2.5 pr-3 font-semibold text-ink">{DOC_LABELS[k]}</td>
+                  <td className="max-w-[12rem] truncate py-2.5 pr-3 text-ink/70" title={d?.file}>{d?.file ?? "—"}</td>
+                  <td className="py-2.5 pr-3 text-ink/70">{d ? fileTypeLabel(d.file, d.type) : "—"}</td>
+                  <td className="py-2.5 pr-3 text-ink/70">{d ? formatBytes(d.size) : "—"}</td>
+                  <td className="py-2.5">
+                    {d?.done ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-leaf/10 px-2.5 py-1 text-[0.68rem] font-semibold text-leaf">
+                        <Check className="h-3 w-3" /> Uploaded
+                      </span>
+                    ) : d ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-marigold/15 px-2.5 py-1 text-[0.68rem] font-semibold text-saffron">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Uploading
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-ink/5 px-2.5 py-1 text-[0.68rem] font-semibold text-ink/50">Not uploaded</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const STATUS_META: Record<string, { label: string; tone: string; text: string }> = {
+  PENDING_VERIFICATION: {
+    label: "Approval awaited",
+    tone: "bg-marigold/15 text-saffron",
+    text: "Your documents are with the admin team. Please wait for the verification process to complete.",
+  },
+  VERIFIED: {
+    label: "Verified",
+    tone: "bg-leaf/12 text-leaf",
+    text: "Your NGO is verified. You can post needs and receive donations.",
+  },
+  RESUBMISSION_REQUIRED: {
+    label: "Resubmission required",
+    tone: "bg-terra/12 text-terra",
+    text: "The admin team needs updated details or documents. Please start re-verification.",
+  },
+  REJECTED: {
+    label: "Rejected",
+    tone: "bg-terra/12 text-terra",
+    text: "Your last submission was not approved. You can correct your details and apply again.",
+  },
+  DRAFT: {
+    label: "Draft",
+    tone: "bg-ink/8 text-ink/70",
+    text: "Your verification has not been submitted yet.",
+  },
+};
+
+function VerificationStatusPanel({ existing, onRestart }: { existing: ExistingVerification; onRestart: () => void }) {
+  const status = existing.isVerified ? "VERIFIED" : existing.status;
+  const meta = STATUS_META[status] ?? STATUS_META.DRAFT;
+  const needsAction = status === "RESUBMISSION_REQUIRED" || status === "REJECTED";
+  const Icon = status === "VERIFIED" ? BadgeCheck : needsAction ? ShieldAlert : Clock;
+  return (
+    <section className="mx-auto max-w-2xl px-5 pt-32 pb-24 md:pt-40">
+      <Reveal>
+        <p className="text-[0.7rem] font-semibold tracking-[0.3em] text-saffron uppercase">NGO verification</p>
+        <h1 className="font-display mt-3 text-[2.4rem] leading-[1.05] font-medium text-balance">Verification status</h1>
+      </Reveal>
+      <Reveal delay={0.1}>
+        <div className="mt-8 rounded-[1.6rem] border border-ink/10 bg-cream p-7 shadow-card md:p-9">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className={`grid h-12 w-12 place-items-center rounded-xl ${meta.tone}`}>
+                <Icon className="h-6 w-6" />
+              </span>
+              <div>
+                <p className="text-[0.7rem] font-semibold tracking-widest text-ink/45 uppercase">Organisation</p>
+                <p className="text-lg font-semibold text-ink">{existing.ngoName}</p>
+              </div>
+            </div>
+            <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[0.72rem] font-bold tracking-[0.14em] uppercase ${meta.tone}`}>
+              {status === "PENDING_VERIFICATION" && <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-saffron" />}
+              {meta.label}
+            </span>
+          </div>
+          <p className="mt-5 text-sm leading-relaxed text-ink/70">{meta.text}</p>
+          {existing.rejectionReason && needsAction && (
+            <p className="mt-4 rounded-xl border border-terra/25 bg-terra/8 px-4 py-3 text-[0.82rem] text-terra">
+              <span className="font-semibold">Admin note:</span> {existing.rejectionReason}
+            </p>
+          )}
+          <dl className="mt-6 grid gap-4 border-t border-ink/10 pt-5 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-[0.66rem] font-semibold tracking-widest text-ink/45 uppercase">Submitted on</dt>
+              <dd className="mt-1 font-medium text-ink">{existing.createdAt ? formatDate(existing.createdAt) : "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-[0.66rem] font-semibold tracking-widest text-ink/45 uppercase">Reviewed on</dt>
+              <dd className="mt-1 font-medium text-ink">{existing.reviewedAt ? formatDate(existing.reviewedAt) : "Awaiting review"}</dd>
+            </div>
+          </dl>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={onRestart}
+              className={`flex items-center gap-2 rounded-full px-6 py-3 text-[0.82rem] font-semibold transition-all ${needsAction ? "bg-terra text-foam hover:bg-terra/90" : "bg-night text-foam hover:bg-saffron"}`}
+            >
+              <RefreshCw className="h-4 w-4" /> Start re-verification
+            </button>
+            <Link href="/" className="rounded-full border border-ink/15 px-6 py-3 text-[0.82rem] font-semibold transition-colors hover:border-ink/35">
+              Go to home
+            </Link>
+          </div>
+        </div>
+      </Reveal>
+    </section>
   );
 }

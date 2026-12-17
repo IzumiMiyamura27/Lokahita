@@ -33,6 +33,7 @@ interface QueueItem {
   doc80gUrl: string | null;
   docPanUrl: string | null;
   docRegCertUrl: string | null;
+  docPassbookUrl: string | null;
   aiFuzzyMatchScore: number | null;
   aiOcrText: string | null;
   rejectionReason: string | null;
@@ -419,10 +420,10 @@ export default function AdminClient() {
                       ))}
                     </div>
                     <div className="mt-4 overflow-hidden rounded-2xl border border-ink/10 bg-parch/50">
-                      {({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: null })[docTab] ? (
+                      {({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: selected.docPassbookUrl })[docTab] ? (
                         <iframe
                           key={`${selected.id}-${docTab}`}
-                          src={({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: null })[docTab]!}
+                          src={({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: selected.docPassbookUrl })[docTab]!}
                           title="Submitted compliance document"
                           className="h-[420px] w-full"
                         />

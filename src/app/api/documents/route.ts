@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const KINDS = ["80g", "pan", "reg", "invoice", "photo"] as const;
+const KINDS = ["80g", "pan", "reg", "passbook", "invoice", "photo"] as const;
 
 /** Store NGO compliance or utilization evidence as an encrypted local file. */
 export async function POST(req: Request) {

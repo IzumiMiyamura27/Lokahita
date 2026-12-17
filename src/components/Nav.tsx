@@ -142,17 +142,19 @@ export default function Nav() {
     ? me.user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
     : "";
 
-  const navLinks = [
-    ...PUBLIC_LINKS,
-    ...(me?.user.role === "DONOR" ? [{ href: "/giving", label: "My Giving" }] : []),
-    ...(me?.user.role === "NGO"
+  const navLinks =
+    me?.user.role === "NGO"
       ? [
+          { href: "/", label: "Home" },
           { href: "/ngo/post-need", label: "Post a Need" },
           { href: "/ngo/dashboard", label: "NGO Portal" },
+          { href: "/about", label: "About" },
         ]
-      : []),
-    ...(me?.user.role === "ADMIN" ? [{ href: "/admin/verifications", label: "Admin" }] : []),
-  ];
+      : [
+          ...PUBLIC_LINKS,
+          ...(me?.user.role === "DONOR" ? [{ href: "/giving", label: "My Giving" }] : []),
+          ...(me?.user.role === "ADMIN" ? [{ href: "/admin/verifications", label: "Admin" }] : []),
+        ];
 
   // Auth pages render their own minimal chrome — hide the global navbar there
   if (isAuthRoute) return null;

@@ -327,7 +327,7 @@ export default function DashboardClient() {
                 href="/ngo/verify"
                 className="rounded-full border border-marigold/50 bg-paper px-4 py-2 text-xs font-semibold text-ink hover:border-marigold"
               >
-                View submission
+                Verification status
               </Link>
             </motion.div>
           )}

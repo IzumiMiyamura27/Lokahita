@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { db } from "@/db";
 import { donations, needs, ngos, users, volunteerMatches } from "@/db/schema";
 import HomePage from "@/components/HomePage";
+import NgoHomeDashboard from "@/components/NgoHomeDashboard";
+import { getSessionUser } from "@/lib/auth";
 import type { NeedDTO } from "@/components/NeedCard";
 import { pct } from "@/lib/format";
 import { desc, eq, inArray, sql } from "drizzle-orm";
@@ -15,6 +17,9 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
+  const sessionUser = await getSessionUser();
+  if (sessionUser?.role === "NGO") return <NgoHomeDashboard />;
+
   let stats = {
     verifiedNgos: 0,
     openNeeds: 0,

@@ -31,6 +31,7 @@ export function validateDocument(file: File, kind: string): string | null {
   if (kind === "80g" && !isImage && !isPdf) return "80G documents must be PDF or an image";
   if (kind === "pan" && !isImage && !isPdf) return "PAN documents must be PDF or an image";
   if (kind === "reg" && !isImage && !isPdf) return "Registration documents must be PDF or an image";
+  if (kind === "passbook" && !isImage && !isPdf) return "Bank passbook must be PDF or an image";
   if (kind === "invoice" && !isImage && !isPdf) return "Invoices must be PDF or an image";
   return null;
 }

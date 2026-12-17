@@ -37,6 +37,7 @@ export async function GET() {
       doc80gUrl: verification.doc80gUrl,
       docPanUrl: verification.docPanUrl,
       docRegCertUrl: verification.docRegCertUrl,
+      docPassbookUrl: verification.docPassbookUrl,
       aiFuzzyMatchScore: verification.aiFuzzyMatchScore,
       aiOcrText: verification.aiOcrText,
       rejectionReason: verification.rejectionReason,
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
     doc80gUrl?: string;
     docPanUrl?: string;
     docRegCertUrl?: string;
+    docPassbookUrl?: string;
     upiId?: string;
     upiQrUrl?: string;
   } | null;
@@ -119,6 +121,7 @@ export async function POST(req: Request) {
       doc80gUrl: body.doc80gUrl ?? null,
       docPanUrl: body.docPanUrl ?? null,
       docRegCertUrl: body.docRegCertUrl ?? null,
+      docPassbookUrl: body.docPassbookUrl ?? null,
       bankAccountNumber: body.bankAccountNumber ?? null,
       bankIfsc: body.bankIfsc ?? null,
       bankAccountHolderName: body.bankAccountHolderName,
