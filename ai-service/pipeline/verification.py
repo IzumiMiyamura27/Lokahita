@@ -13,8 +13,9 @@ from typing import Any
 
 LOGGER = logging.getLogger(__name__)
 
-PAN_REGEX = re.compile(r"^[A-Z]{3}[TSC][A-Z][0-9]{4}[A-Z]$")
-DARPAN_REGEX = re.compile(r"^IN/[0-9]{4}/[0-9]{7}$")
+# NGO PAN: 4th letter is the entity type (T Trust, A AOP/BOI/Society, C Section 8 company).
+PAN_REGEX = re.compile(r"^[A-Z]{3}[TAC][A-Z][0-9]{4}[A-Z]$")
+DARPAN_REGEX = re.compile(r"^[A-Z]{2}/[0-9]{4}/[0-9]{7}$")
 IFSC_REGEX = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
 
 NOISE_WORDS = {

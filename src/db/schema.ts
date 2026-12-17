@@ -120,6 +120,7 @@ export const ngos = pgTable(
     badge: badgeTierEnum("badge").notNull().default("NONE"),
     upiId: varchar("upi_id", { length: 120 }).default("ashakiran@sbi"),
     upiQrUrl: text("upi_qr_url"),
+    coverImageUrl: text("cover_image_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

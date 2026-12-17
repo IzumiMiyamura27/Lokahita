@@ -58,6 +58,7 @@ export async function GET(req: Request) {
       isVerified: ngo.isVerified,
       badge: ngo.badge,
       mission: ngo.mission,
+      coverImageUrl: ngo.coverImageUrl,
     },
     verification: verification
       ? {
