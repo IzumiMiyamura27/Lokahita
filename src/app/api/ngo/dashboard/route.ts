@@ -66,6 +66,10 @@ export async function GET(req: Request) {
           status: verification.status,
           rejectionReason: verification.rejectionReason,
           aiFuzzyMatchScore: verification.aiFuzzyMatchScore,
+          panNumber: verification.panNumber,
+          darpanId: verification.darpanId,
+          createdAt: verification.createdAt,
+          reviewedAt: verification.reviewedAt,
         }
       : null,
     stats: {
