@@ -776,3 +776,65 @@ def similarity(payload: dict[str, str]) -> dict[str, Any]:
     left = embeddings.encode(payload.get("a", ""))
     right = embeddings.encode(payload.get("b", ""))
     return {"cosine": round(cosine_similarity(left, right), 6)}
+
+
+@app.post("/ai/ocr-document")
+def ocr_document(payload: dict[str, Any]) -> dict[str, Any]:
+    """Extract text from an uploaded PDF/document and verify Darpan ID, PAN, and NGO name."""
+    import base64
+    import io
+
+    content_b64 = str(payload.get("content_base64") or "")
+    mime_type = str(payload.get("mime_type") or "").lower()
+    expected_darpan = str(payload.get("expected_darpan") or "").strip().upper()
+    expected_pan = str(payload.get("expected_pan") or "").strip().upper()
+    expected_name = str(payload.get("expected_name") or "").strip().lower()
+
+    if not content_b64:
+        return {
+            "extracted_text": "",
+            "darpan_found": False,
+            "pan_found": False,
+            "name_found": False,
+            "ocr_verified": False,
+        }
+
+    try:
+        raw_bytes = base64.b64decode(content_b64)
+    except Exception:
+        return {
+            "extracted_text": "",
+            "darpan_found": False,
+            "pan_found": False,
+            "name_found": False,
+            "ocr_verified": False,
+        }
+
+    extracted = ""
+    if "pdf" in mime_type or raw_bytes[:4] == b"%PDF":
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            parts = [(page.extract_text() or "") for page in reader.pages[:8]]
+            extracted = "\n".join(parts).strip()
+        except Exception as exc:
+            LOGGER.warning("pypdf extraction failed: %s", exc)
+
+    upper = extracted.upper()
+    lower = extracted.lower()
+    darpan_found = bool(expected_darpan and expected_darpan in upper)
+    pan_found = bool(expected_pan and expected_pan in upper)
+
+    name_tokens = [t for t in expected_name.split() if len(t) >= 3]
+    matched_tokens = sum(1 for t in name_tokens if t in lower)
+    name_found = bool(name_tokens and matched_tokens >= max(1, (len(name_tokens) + 1) // 2))
+
+    ocr_verified = bool(extracted) and (darpan_found or pan_found or name_found)
+    return {
+        "extracted_text": extracted[:2000],
+        "darpan_found": darpan_found,
+        "pan_found": pan_found,
+        "name_found": name_found,
+        "ocr_verified": ocr_verified,
+    }

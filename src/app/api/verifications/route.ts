@@ -2,8 +2,10 @@ import { db } from "@/db";
 import { auditLogs, ngoVerifications, ngos } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { prescreenNgoDocumentInputsOf } from "@/lib/verify";
+import { verifyUploadedDocumentsOcr } from "@/lib/document-ocr";
+import { verifyDarpanWithKycProvider } from "@/lib/darpan-kyc";
 import { CITIES } from "@/lib/constants";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +77,7 @@ export async function POST(req: Request) {
     doc80gUrl?: string;
     docPanUrl?: string;
     docRegCertUrl?: string;
+    docDarpanUrl?: string;
     upiId?: string;
     upiQrUrl?: string;
   } | null;
@@ -87,6 +90,19 @@ export async function POST(req: Request) {
   }
 
   const screen = prescreenNgoDocumentInputsOf(body);
+  if (screen.formats.personal_pan) {
+    return Response.json(
+      { error: "Personal PANs (4th letter 'P') cannot be used for NGOs. Please enter your Trust (T), Society/AOP (A), or Section 8 (C) PAN.", prescreen: screen },
+      { status: 422 },
+    );
+  }
+  if (!screen.is_valid_format) {
+    return Response.json(
+      { error: screen.triage_reasons[0] || "Invalid PAN, Darpan ID, or IFSC format.", prescreen: screen },
+      { status: 422 },
+    );
+  }
+
   const rawCity = (body.city ?? "").trim();
   const matchedCity = CITIES.find(
     (c) =>
@@ -97,6 +113,41 @@ export async function POST(req: Request) {
   const owned = await db.select().from(ngos).where(eq(ngos.userId, sessionUser.id)).limit(1);
   const ngo = owned[0];
   if (!ngo) return Response.json({ error: "No organisation profile is linked to this account" }, { status: 409 });
+
+  const cleanPan = body.panNumber.trim().toUpperCase();
+  const cleanDarpan = body.darpanId.trim().toUpperCase();
+  const cleanAcct = body.bankAccountNumber?.trim() || "";
+
+  const dupConditions = [eq(ngoVerifications.panNumber, cleanPan), eq(ngoVerifications.darpanId, cleanDarpan)];
+  if (cleanAcct) {
+    dupConditions.push(eq(ngoVerifications.bankAccountNumber, cleanAcct));
+  }
+
+  const duplicates = await db
+    .select({ id: ngoVerifications.id, ngoId: ngoVerifications.ngoId })
+    .from(ngoVerifications)
+    .where(
+      and(
+        ne(ngoVerifications.ngoId, ngo.id),
+        inArray(ngoVerifications.status, ["PENDING_VERIFICATION", "VERIFIED"]),
+        or(...dupConditions),
+      ),
+    )
+    .limit(1);
+
+  if (duplicates.length > 0) {
+    await db.insert(auditLogs).values({
+      actorId: sessionUser.id,
+      action: "NGO_VERIFICATION_DUPLICATE_BLOCKED",
+      entityType: "ngos",
+      entityId: ngo.id,
+      meta: { pan: cleanPan, darpanId: cleanDarpan },
+    });
+    return Response.json(
+      { error: "Duplicate identity detected: this PAN, Darpan ID, or bank account is already registered to another NGO." },
+      { status: 409 },
+    );
+  }
 
   await db.update(ngos).set({
     name: body.orgName?.trim() || body.registeredName,
@@ -109,21 +160,44 @@ export async function POST(req: Request) {
     ...(body.upiQrUrl?.trim() ? { upiQrUrl: body.upiQrUrl.trim() } : {}),
   }).where(eq(ngos.id, ngo.id));
 
+  const [kycResult, ocrResult] = await Promise.all([
+    verifyDarpanWithKycProvider(cleanDarpan, body.registeredName),
+    verifyUploadedDocumentsOcr({
+      docUrls: [body.docDarpanUrl, body.docRegCertUrl, body.docPanUrl, body.doc80gUrl],
+      expectedDarpan: cleanDarpan,
+      expectedPan: cleanPan,
+      expectedName: body.registeredName,
+    }),
+  ]);
+
+  if (kycResult.configured && !kycResult.verified) {
+    return Response.json(
+      { error: kycResult.message, kyc: kycResult, ocr: ocrResult },
+      { status: 422 },
+    );
+  }
+
+  const combinedOcrText = [
+    screen.ocr_text,
+    ocrResult.summary,
+    kycResult.configured ? kycResult.message : "KYC API: pending DARPAN_API_KEY",
+  ].join(" | ");
+
   const [verification] = await db
     .insert(ngoVerifications)
     .values({
       ngoId: ngo.id,
       status: "PENDING_VERIFICATION",
-      darpanId: body.darpanId.toUpperCase(),
-      panNumber: body.panNumber.toUpperCase(),
+      darpanId: cleanDarpan,
+      panNumber: cleanPan,
       doc80gUrl: body.doc80gUrl ?? null,
       docPanUrl: body.docPanUrl ?? null,
-      docRegCertUrl: body.docRegCertUrl ?? null,
+      docRegCertUrl: body.docRegCertUrl ?? body.docDarpanUrl ?? null,
       bankAccountNumber: body.bankAccountNumber ?? null,
       bankIfsc: body.bankIfsc ?? null,
       bankAccountHolderName: body.bankAccountHolderName,
       aiFuzzyMatchScore: screen.fuzzy_match_score,
-      aiOcrText: screen.ocr_text,
+      aiOcrText: combinedOcrText,
     })
     .returning();
 
@@ -132,13 +206,24 @@ export async function POST(req: Request) {
     action: "NGO_VERIFICATION_SUBMITTED",
     entityType: "ngo_verifications",
     entityId: verification.id,
-    meta: { risk_level: screen.risk_level, fuzzy: screen.fuzzy_match_score },
+    meta: {
+      risk_level: screen.risk_level,
+      fuzzy: screen.fuzzy_match_score,
+      ocrVerified: ocrResult.ocrVerified,
+      kycVerified: kycResult.verified,
+    },
   });
 
   return Response.json({
     ngoId: ngo.id,
     verificationId: verification.id,
     status: verification.status,
-    prescreen: screen,
+    prescreen: {
+      ...screen,
+      ocr_verified: ocrResult.ocrVerified,
+      ocr_text: combinedOcrText,
+    },
+    ocr: ocrResult,
+    kyc: kycResult,
   });
 }
