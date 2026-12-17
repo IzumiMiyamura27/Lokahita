@@ -178,7 +178,7 @@ export default function GivingClient() {
             <HandHeart className="mx-auto h-8 w-8 text-ink/30" />
             <p className="font-display mt-4 text-2xl text-ink/55">Your ledger is a blank page — for now.</p>
             <Link href="/explore" className="mt-6 inline-block rounded-full bg-marigold px-7 py-3.5 text-[0.85rem] font-bold text-night hover:bg-marigold-2">
-              Find your first need
+              Find your first step towards humanity
             </Link>
           </div>
         ) : (

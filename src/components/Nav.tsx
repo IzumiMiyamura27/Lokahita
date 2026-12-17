@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, ChevronDown, Layers, LogOut, Menu, ShieldCheck, Sparkles, User, X } from "lucide-react";
+import { BadgeCheck, ChevronDown, Layers, LogOut, Menu, Settings, ShieldCheck, Sparkles, User, X } from "lucide-react";
 import { ThemeToggleButton } from "./theme-toggle";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 const PUBLIC_LINKS = [
   { href: "/", label: "Home" },
@@ -89,8 +90,47 @@ export default function Nav() {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  useEffect(() => {
+    const uid = me?.user?.id;
+    if (!uid || typeof window === "undefined" || !("geolocation" in navigator)) return;
+    if (window.sessionStorage.getItem("lokahita_loc_synced") === uid) return;
+    window.sessionStorage.setItem("lokahita_loc_synced", uid);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const lat = Number(pos.coords.latitude.toFixed(5));
+          const lng = Number(pos.coords.longitude.toFixed(5));
+          const rev = await fetch(`/api/location/reverse?lat=${lat}&lng=${lng}`);
+          const loc = rev.ok ? await rev.json() : null;
+          await fetch("/api/auth/me", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              address: loc?.address ?? "",
+              city: loc?.city ?? undefined,
+              lat,
+              lng,
+              autoDetect: true,
+            }),
+          });
+          fetchMe();
+        } catch {
+          // Ignore silent background location errors
+        }
+      },
+      () => {
+        // User denied or location unavailable; keep saved city
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 },
+    );
+  }, [me?.user?.id, fetchMe]);
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("lokahita_loc_synced");
+    }
     setMe(null);
     setMenuOpen(false);
     window.dispatchEvent(new CustomEvent("lokahita:auth-changed"));
@@ -119,12 +159,12 @@ export default function Nav() {
 
   const accountLinks: Array<{ href: string; label: string; icon: typeof User }> = me
     ? [
-        ...(me.user.role === "DONOR" ? [{ href: "/giving", label: "My giving ledger", icon: Layers }] : []),
         ...(me.user.role === "NGO"
           ? [{ href: "/ngo/dashboard", label: "NGO portal", icon: Layers }, { href: "/ngo/post-need", label: "Post a need", icon: BadgeCheck }]
           : []),
         ...(me.user.role === "ADMIN" ? [{ href: "/admin/verifications", label: "Verification queue", icon: ShieldCheck }] : []),
         ...(me.user.role === "VOLUNTEER" ? [{ href: "/explore", label: "Find matched needs", icon: Sparkles }] : []),
+        { href: "/settings", label: "Settings", icon: Settings },
       ]
     : [];
 
@@ -160,6 +200,7 @@ export default function Nav() {
             </span>
           </button>
 
+          <LanguageSwitcher />
           <ThemeToggleButton className="hidden md:grid" />
 
           {me ? (
