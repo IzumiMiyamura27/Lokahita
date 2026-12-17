@@ -5,8 +5,9 @@ import { fuzzyNameScore } from "./fuzzy";
 /* WORKFLOW STEP 2A — Automated NGO document pre-screening             */
 /* ================================================================== */
 
-export const PAN_REGEX = /^[A-Z]{3}[TSC][A-Z][0-9]{4}[A-Z]$/;
-export const DARPAN_REGEX = /^IN\/[0-9]{4}\/[0-9]{7}$/;
+// NGO PAN: 4th letter is the entity type (T Trust, A AOP/BOI/Society, C Section 8 company).
+export const PAN_REGEX = /^[A-Z]{3}[TAC][A-Z][0-9]{4}[A-Z]$/;
+export const DARPAN_REGEX = /^[A-Z]{2}\/[0-9]{4}\/[0-9]{7}$/;
 export const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 export interface PrescreenInput {

@@ -176,12 +176,12 @@ export default function Nav() {
     >
       <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 md:px-8">
         <Logo />
-        <nav className="hidden items-center gap-7 xl:flex">
+        <nav className="hidden items-center gap-5 xl:flex">
           {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`link-sweep text-[0.8rem] font-medium tracking-[0.14em] uppercase transition-colors ${
+              className={`link-sweep whitespace-nowrap text-[0.78rem] font-medium tracking-[0.11em] uppercase transition-colors ${
                 (l.href === "/" ? pathname === "/" : pathname.startsWith(l.href)) ? "text-saffron" : "text-ink/70 hover:text-ink"
               }`}
             >
@@ -192,7 +192,7 @@ export default function Nav() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => window.dispatchEvent(new CustomEvent("lokahita:open-chat"))}
-            className="group hidden items-center gap-2 rounded-full border border-ink/20 bg-parch/80 px-4 py-2 text-[0.78rem] font-semibold text-ink shadow-sm transition-all hover:border-marigold hover:bg-night hover:text-foam md:flex"
+            className="group hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-ink/20 bg-parch/80 px-4 py-2 text-[0.78rem] font-semibold text-ink shadow-sm transition-all hover:border-marigold hover:bg-night hover:text-foam md:flex"
           >
             <span>Ask Lokahita</span>
             <span className="rounded-full bg-night px-2 py-0.5 text-[0.6rem] font-bold tracking-wider text-marigold uppercase transition-colors group-hover:bg-marigold group-hover:text-night">
