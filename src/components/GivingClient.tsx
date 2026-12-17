@@ -11,9 +11,12 @@ import {
   HandHeart,
   IndianRupee,
   Layers,
+  Quote,
   Receipt,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
+import { getDonorBadges, pickGivingQuote } from "@/lib/donor-recognition";
 import { formatDate, inrFromPaise } from "@/lib/format";
 import { CountUp, Stagger, staggerItem } from "./motion";
 import { SectionHeading, StatusPill } from "./ui-bits";
@@ -153,6 +156,51 @@ export default function GivingClient() {
               </motion.div>
             ))}
           </Stagger>
+
+          {(() => {
+            const badges = getDonorBadges(totals.needsHelped, totals.totalGivenInPaise);
+            const quote = pickGivingQuote(totals.needsHelped + totals.receiptCount);
+            return (
+              <div className="mt-6 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <div className="rounded-2xl border border-ink/12 bg-cream p-5 shadow-card">
+                  <p className="flex items-center gap-1.5 text-[0.68rem] font-bold tracking-[0.22em] text-saffron uppercase">
+                    <Sparkles className="h-3.5 w-3.5" /> Impact Badges
+                  </p>
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {badges.map((badge) => (
+                      <div
+                        key={badge.id}
+                        className={`rounded-xl border px-3.5 py-2.5 transition-all ${
+                          badge.unlocked
+                            ? "border-leaf/30 bg-leaf/8 text-ink"
+                            : "border-ink/10 bg-paper/60 text-ink/45"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold">{badge.title}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[0.6rem] font-bold uppercase ${
+                            badge.unlocked ? "bg-leaf text-foam" : "bg-ink/10 text-ink/50"
+                          }`}>
+                            {badge.unlocked ? "Earned" : "Locked"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[0.7rem] opacity-75">{badge.subtitle}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col justify-center rounded-2xl border border-marigold/30 bg-marigold/10 p-5 shadow-card">
+                  <p className="flex items-center gap-1.5 text-[0.68rem] font-bold tracking-[0.22em] text-saffron uppercase">
+                    <Quote className="h-3.5 w-3.5" /> Word of Gratitude
+                  </p>
+                  <p className="font-display mt-2.5 text-lg leading-snug text-ink italic">
+                    “{quote.text}”
+                  </p>
+                  <p className="mt-2 text-xs font-semibold text-ink/60">— {quote.author}</p>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 

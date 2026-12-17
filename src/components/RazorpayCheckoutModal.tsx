@@ -13,13 +13,16 @@ import {
   Lock,
   LogIn,
   QrCode,
+  Quote,
   Receipt,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   UploadCloud,
   UserPlus,
   X,
 } from "lucide-react";
+import { pickGivingQuote } from "@/lib/donor-recognition";
 import { inr } from "@/lib/format";
 import type { NeedDTO } from "./NeedCard";
 
@@ -170,23 +173,35 @@ export default function RazorpayCheckoutModal({
       await sleep(650);
       setStageTick(2);
 
-      let payment: { paymentId: string; signature: string };
-      if (order.demo) {
-        if (!order.paymentId || !order.signature) throw new Error("Demo payment handle was not returned");
-        payment = { paymentId: order.paymentId, signature: order.signature };
-      } else {
-        await loadRazorpayCheckout();
-        const captured = await openRazorpayCheckout({
-          keyId: order.keyId,
-          amountInPaise: order.amountInPaise,
-          currency: order.currency,
-          orderId: order.orderId,
-          title: need.title,
-          donorName,
-        });
-        if (captured.razorpay_order_id !== order.orderId) throw new Error("Payment order did not match the created order");
-        payment = { paymentId: captured.razorpay_payment_id, signature: captured.razorpay_signature };
+      if (order.payu?.configured) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = order.payu.actionUrl;
+        const fields: Record<string, string> = {
+          key: order.payu.key,
+          txnid: order.payu.txnid,
+          amount: order.payu.amount,
+          productinfo: order.payu.productinfo,
+          firstname: order.payu.firstname,
+          email: order.payu.email,
+          surl: order.payu.surl,
+          furl: order.payu.furl,
+          hash: order.payu.hash,
+        };
+        for (const [k, v] of Object.entries(fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = k;
+          input.value = v;
+          form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+        return;
       }
+
+      if (!order.paymentId || !order.signature) throw new Error("Demo payment handle was not returned");
+      const payment = { paymentId: order.paymentId, signature: order.signature };
       const verifyRes = await fetch("/api/donation/verify-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -317,7 +332,7 @@ export default function RazorpayCheckoutModal({
                       payMethod === "gateway" ? "bg-cream text-ink shadow-sm" : "text-ink/60 hover:text-ink"
                     }`}
                   >
-                    <CreditCard className="h-3.5 w-3.5" /> Instant Gateway
+                    <CreditCard className="h-3.5 w-3.5" /> PayU India (Cards / UPI)
                   </button>
                   <button
                     type="button"
@@ -400,7 +415,7 @@ export default function RazorpayCheckoutModal({
                     </button>
                     <p className="flex items-center justify-center gap-1.5 text-[0.66rem] text-ink/40">
                       <ShieldCheck className="h-3 w-3 text-leaf" />
-                      Secured by Razorpay · verified before receipt issue
+                      Secured by PayU India & Direct UPI · verified before receipt issue
                     </p>
                   </>
                 ) : (() => {
@@ -527,6 +542,22 @@ export default function RazorpayCheckoutModal({
                     This is a payment acknowledgement, not a tax certificate.
                   </p>
                 )}
+                {(() => {
+                  const quote = pickGivingQuote(need.id);
+                  return (
+                    <div className="mt-4 rounded-2xl border border-leaf/25 bg-leaf/5 p-4 text-left">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-leaf/15 px-3 py-1 text-[0.68rem] font-bold tracking-wider text-leaf uppercase">
+                        <Sparkles className="h-3 w-3" /> Seva Supporter Badge Unlocked
+                      </div>
+                      <p className="mt-2.5 flex items-start gap-2 text-xs leading-relaxed text-ink/75 italic">
+                        <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-saffron" />
+                        <span>
+                          “{quote.text}” <span className="not-italic font-semibold text-ink/60">— {quote.author}</span>
+                        </span>
+                      </p>
+                    </div>
+                  );
+                })()}
                 <button onClick={onClose} className="mt-4 text-[0.78rem] font-semibold text-ink/50 underline underline-offset-4 hover:text-ink">
                   Done
                 </button>
@@ -568,6 +599,23 @@ export default function RazorpayCheckoutModal({
                 <p className="mt-4 text-[0.74rem] text-ink/50 leading-relaxed">
                   Our system verifies UTR numbers against bank credits. Your 80G tax receipt will be issued automatically once reconciled.
                 </p>
+
+                {(() => {
+                  const quote = pickGivingQuote(utrNumber || need.id);
+                  return (
+                    <div className="mt-4 rounded-2xl border border-leaf/25 bg-leaf/5 p-4 text-left">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-leaf/15 px-3 py-1 text-[0.68rem] font-bold tracking-wider text-leaf uppercase">
+                        <Sparkles className="h-3 w-3" /> Direct UPI Supporter Badge
+                      </div>
+                      <p className="mt-2.5 flex items-start gap-2 text-xs leading-relaxed text-ink/75 italic">
+                        <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-saffron" />
+                        <span>
+                          “{quote.text}” <span className="not-italic font-semibold text-ink/60">— {quote.author}</span>
+                        </span>
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 <button
                   onClick={onClose}

@@ -1,4 +1,13 @@
-export type NeedCategory = "FOOD" | "CLOTHING" | "EDUCATION" | "MEDICAL" | "FUNDS" | "VOLUNTEER_TIME";
+export type NeedCategory =
+  | "FOOD"
+  | "CLOTHING"
+  | "EDUCATION"
+  | "MEDICAL"
+  | "FUNDS"
+  | "VOLUNTEER_TIME"
+  | "SHELTER"
+  | "DISASTER_RELIEF"
+  | "WATER_SANITATION";
 export type Urgency = "HIGH" | "MEDIUM" | "LOW";
 export type NeedStatus =
   | "DRAFT"
@@ -15,6 +24,9 @@ export const CATEGORIES: NeedCategory[] = [
   "MEDICAL",
   "FUNDS",
   "VOLUNTEER_TIME",
+  "SHELTER",
+  "DISASTER_RELIEF",
+  "WATER_SANITATION",
 ];
 
 export const CATEGORY_META: Record<
@@ -91,6 +103,36 @@ export const CATEGORY_META: Record<
       "https://images.pexels.com/photos/6646905/pexels-photo-6646905.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200",
     ],
   },
+  SHELTER: {
+    label: "Shelter & Housing",
+    singular: "Shelter",
+    blurb: "Tents, tarpaulins, bedding & night shelters",
+    icon: "hand-heart",
+    accent: "#8A5A44",
+    images: [
+      "https://images.pexels.com/photos/6994938/pexels-photo-6994938.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200",
+    ],
+  },
+  DISASTER_RELIEF: {
+    label: "Disaster Relief",
+    singular: "Relief",
+    blurb: "Emergency kits, flood & cyclone response",
+    icon: "heart-pulse",
+    accent: "#C4553B",
+    images: [
+      "https://images.pexels.com/photos/6646952/pexels-photo-6646952.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200",
+    ],
+  },
+  WATER_SANITATION: {
+    label: "Water & Hygiene",
+    singular: "Water & Hygiene",
+    blurb: "Clean drinking water, filters & sanitation kits",
+    icon: "heart-pulse",
+    accent: "#1F7A8C",
+    images: [
+      "https://images.pexels.com/photos/6646923/pexels-photo-6646923.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200",
+    ],
+  },
 };
 
 export const HERO_IMAGE =
@@ -148,6 +190,9 @@ export const CATEGORY_SKILLS: Record<NeedCategory, string[]> = {
   MEDICAL: ["Medical Aid", "First Aid"],
   FUNDS: ["Fundraising"],
   VOLUNTEER_TIME: ["Field Work"],
+  SHELTER: ["Logistics", "Field Work"],
+  DISASTER_RELIEF: ["First Aid", "Logistics", "Field Work"],
+  WATER_SANITATION: ["Logistics", "Field Work"],
 };
 
 export const SKILL_KEYWORDS: Array<[RegExp, string]> = [
@@ -168,4 +213,7 @@ export const CATEGORY_LEXICON: Array<[NeedCategory, RegExp]> = [
   ["MEDICAL", /\b(?:medic\w*|medical|surgery|surgeries|vaccine|vaccines|vaccination|hospital|hospitals|health camp|camp|oxygen|wheelchair|wheelchairs|medicine|medicines|dawai|insulin|dental|checkup|check-up|ambulance|blood)\b/i],
   ["FUNDS", /\b(?:fund|funds|money|rupee|rupees|lakh|lakhs|crore|crores|donation|donations|fundrais\w*|sponsor\w*|monetary|cash|paise)\b|₹/i],
   ["VOLUNTEER_TIME", /\b(?:volunteer|volunteers|volunteering|hour|hours|weekend|weekends|teach|teaching|tutor|tutors|tutoring|mentor|mentoring|coach|coaching|help out|manpower|people to|hands)\b/i],
+  ["SHELTER", /\b(?:shelter|shelters|tarpaulin|tents?|housing|night shelter|raincoat|bedding|mattress)\b/i],
+  ["DISASTER_RELIEF", /\b(?:flood|floods|cyclone|earthquake|disaster|emergency kit|rescue|relief camp)\b/i],
+  ["WATER_SANITATION", /\b(?:water|drinking water|purifier|filter|sanitation|hygiene|toilet|soap|sanitary)\b/i],
 ];
