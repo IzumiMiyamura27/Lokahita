@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
@@ -24,6 +23,7 @@ import { Reveal } from "./motion";
 
 const PAN_REGEX = /^[A-Z]{3}[TACS][A-Z][0-9]{4}[A-Z]$/;
 const DARPAN_REGEX = /^[A-Z]{2}\/[0-9]{4}\/[0-9]{7}$/;
+const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 const STEPS = ["Organisation", "Identity", "Documents", "Bank & AI pre-screen"];
@@ -69,6 +69,7 @@ export default function VerifyClient() {
 
   const panOk = PAN_REGEX.test(pan);
   const darpanOk = DARPAN_REGEX.test(darpan);
+  const accountOk = BANK_ACCOUNT_REGEX.test(accountNumber);
   const ifscOk = IFSC_REGEX.test(ifsc);
   const docsReady = Boolean(docs["80g"]?.done && docs.pan?.done && docs.reg?.done);
 
@@ -76,7 +77,7 @@ export default function VerifyClient() {
     orgName.trim().length >= 3 && registeredName.trim().length >= 3,
     panOk && darpanOk,
     docsReady,
-    accountNumber.trim().length >= 8 && ifscOk && holder.trim().length >= 3,
+    accountOk && ifscOk && holder.trim().length >= 3,
   ][step];
 
   // live server-side pre-screen as bank details settle
@@ -311,49 +312,16 @@ export default function VerifyClient() {
                   <div className="space-y-5">
                     <StepTitle icon={<Landmark className="h-4 w-4" />} title="Bank linkage — the fuzzy-match moment" />
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="Account number" value={accountNumber} onChange={(v) => setAccountNumber(v.replace(/[^\d]/g, ""))} hint="Enter the account that receives donations." mono />
                       <div>
-                        <Field label="IFSC" value={ifsc} onChange={(v) => setIfsc(v.toUpperCase())} hint="Four letters, zero, then six bank characters." mono />
-                        <FormatNote ok={ifscOk} touched={ifsc.length > 0} okText="Valid IFSC" badText="4 letters + 0 + 6 characters" />
+                        <Field label="Account number" value={accountNumber} onChange={(v) => setAccountNumber(v.replace(/[^\d]/g, ""))} hint="Format: 9 to 18 numeric digits (e.g. 50200041829017)." mono />
+                        <FormatNote ok={accountOk} touched={accountNumber.length > 0} okText="Valid bank account number (9–18 digits)" badText="Format: 9 to 18 numeric digits" />
+                      </div>
+                      <div>
+                        <Field label="IFSC" value={ifsc} onChange={(v) => setIfsc(v.toUpperCase())} hint="Format: AAAA0XXXXXX (4 letters, 0, then 6 alphanumeric characters)." mono />
+                        <FormatNote ok={ifscOk} touched={ifsc.length > 0} okText="Valid IFSC format — AAAA0XXXXXX" badText="Format: AAAA0XXXXXX (4 letters + 0 + 6 alphanumeric characters)" />
                       </div>
                     </div>
                     <Field label="Account holder name" value={holder} onChange={setHolder} hint="Enter it exactly as printed in bank records; it is compared with the registered legal name." />
-
-                    <AnimatePresence>
-                      {(screenBusy || screen) && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 14 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          className="rounded-2xl border border-ink/10 bg-paper p-5"
-                        >
-                          <div className="flex items-center gap-5">
-                            {screenBusy && !screen ? (
-                              <div className="ring-track h-16 w-16 rounded-full" />
-                            ) : screen ? (
-                              <FuzzyGauge score={screen.fuzzy_match_score} />
-                            ) : null}
-                            <div className="flex-1 space-y-1.5">
-                              <p className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.22em] text-saffron uppercase">
-                                <ScanSearch className="h-3.5 w-3.5" /> Automated format & name checks
-                              </p>
-                              <ScreenRow ok={screen?.formats.pan ?? null} label="PAN format" />
-                              <ScreenRow ok={screen?.formats.darpan ?? null} label="Darpan format" />
-                              <ScreenRow ok={screen?.formats.ifsc ?? null} label="IFSC format" />
-                              <p className="text-[0.72rem] text-ink/55">Document OCR is not configured; an admin must inspect the uploaded originals.</p>
-                              {screen && (
-                                <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.66rem] font-bold tracking-widest uppercase ${
-                                  screen.risk_level === "LOW" ? "bg-leaf/12 text-leaf" : "bg-terra/12 text-terra"
-                                }`}>
-                                  {screen.risk_level === "LOW" ? <BadgeCheck className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-                                  Risk · {screen.risk_level}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
                 )}
               </motion.div>
@@ -495,48 +463,5 @@ function DocUploader({
         </motion.p>
       )}
     </label>
-  );
-}
-
-function FuzzyGauge({ score }: { score: number }) {
-  const ok = score >= 80;
-  const color = ok ? "#2E6B4F" : "#C4553B";
-  return (
-    <div className="relative h-16 w-16 shrink-0">
-      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(18,32,26,0.1)" strokeWidth="6" />
-        <motion.circle
-          cx="32"
-          cy="32"
-          r="26"
-          fill="none"
-          stroke={color}
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={2 * Math.PI * 26}
-          initial={{ strokeDashoffset: 2 * Math.PI * 26 }}
-          animate={{ strokeDashoffset: 2 * Math.PI * 26 * (1 - Math.min(100, score) / 100) }}
-          transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="font-display text-lg font-semibold" style={{ color }}>{Math.round(score)}</span>
-      </div>
-    </div>
-  );
-}
-
-function ScreenRow({ ok, label }: { ok: boolean | null; label: string }) {
-  return (
-    <p className="flex items-center gap-2 text-[0.76rem] text-ink/65">
-      {ok === null ? (
-        <Loader2 className="h-3 w-3 animate-spin text-ink/30" />
-      ) : ok ? (
-        <Check className="h-3 w-3 text-leaf" />
-      ) : (
-        <X className="h-3 w-3 text-terra" />
-      )}
-      {label}
-    </p>
   );
 }

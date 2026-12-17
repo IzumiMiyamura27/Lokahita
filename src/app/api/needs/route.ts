@@ -127,10 +127,10 @@ export async function POST(req: Request) {
     const ngo = ownedNgos[0];
     if (!ngo) return Response.json({ error: "No NGO found for this account" }, { status: 404 });
 
-    // Workflow guard: unverified NGOs CANNOT raise monetary funds
-    if (category === "FUNDS" && !ngo.isVerified) {
+    // Workflow guard: unverified NGOs cannot post needs until verified
+    if (!ngo.isVerified) {
       return Response.json(
-        { error: "Only verified NGOs can raise monetary (FUNDS) campaigns. Please complete verification at /ngo/verify before raising funds." },
+        { error: "Verification Awaited — your NGO must be verified before you can post needs. Complete verification at /ngo/verify." },
         { status: 403 }
       );
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -9,6 +9,7 @@ import {
   Camera,
   Download,
   HandHeart,
+  ImagePlus,
   IndianRupee,
   Layers,
   MapPin,
@@ -17,17 +18,21 @@ import {
   ShieldCheck,
   Star,
   Timer,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import { daysLeft, formatDate, inrFromPaise } from "@/lib/format";
 import type { NeedStatus } from "@/lib/constants";
 import NgoUtilizationUploadModal, { type ProofNeed } from "./NgoUtilizationUploadModal";
 import NgoUtilizationReportModal, { type ReportNeed } from "./NgoUtilizationReportModal";
-import { ProgressBar, SectionHeading, StatusPill, UrgencyBadge, VerifiedChip } from "./ui-bits";
+import { ProgressBar, StatusPill, UrgencyBadge, VerifiedChip } from "./ui-bits";
 import { Stagger, staggerItem } from "./motion";
 
+const DEFAULT_COVER_URL =
+  "https://images.pexels.com/photos/6646952/pexels-photo-6646952.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1400";
+
 interface DashboardData {
-  ngo: { id: string; name: string; registeredName: string; city: string; isVerified: boolean; badge: string; mission: string };
+  ngo: { id: string; name: string; registeredName: string; city: string; isVerified: boolean; badge: string; mission: string; coverImageUrl: string | null };
   verification: { id: string; status: string; rejectionReason: string | null; aiFuzzyMatchScore: number | null } | null;
   stats: {
     openNeeds: number;
@@ -87,6 +92,8 @@ export default function DashboardClient() {
   const [proofNeed, setProofNeed] = useState<ProofNeed | null>(null);
   const [reportNeed, setReportNeed] = useState<ReportNeed | null>(null);
   const [ratingBusy, setRatingBusy] = useState<string | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoadError("");
@@ -110,6 +117,30 @@ export default function DashboardClient() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function updateCover(file: File | null) {
+    setCoverBusy(true);
+    setFeedback("");
+    try {
+      let res: Response;
+      if (file) {
+        const form = new FormData();
+        form.append("file", file);
+        res = await fetch("/api/ngo/cover", { method: "POST", body: form });
+      } else {
+        res = await fetch("/api/ngo/cover", { method: "DELETE" });
+      }
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error ?? "Could not update the cover photo");
+      setData((prev) => (prev ? { ...prev, ngo: { ...prev.ngo, coverImageUrl: payload.coverImageUrl } } : prev));
+      setFeedback(file ? "Cover photo updated successfully." : "Cover photo removed successfully.");
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not update the cover photo");
+    } finally {
+      setCoverBusy(false);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+    }
+  }
 
   async function rateMatch(id: string, rating: number) {
     setRatingBusy(id);
@@ -182,52 +213,90 @@ export default function DashboardClient() {
 
   return (
     <section className="relative">
-      {/* header */}
-      <div className="border-b border-ink/10 bg-gradient-to-b from-parch/70 to-paper pt-32 pb-10 md:pt-40">
-        <div className="mx-auto max-w-7xl px-5 md:px-8">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
-              <p className="text-[0.7rem] font-semibold tracking-[0.3em] text-saffron uppercase">NGO portal</p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <h1 className="font-display text-4xl font-medium tracking-tight md:text-5xl">{ngo.name}</h1>
-                <VerifiedChip verified={ngo.isVerified} badge={ngo.badge} />
-              </div>
-              <p className="mt-3 flex items-center gap-2 text-sm text-ink/55">
-                <MapPin className="h-3.5 w-3.5 text-saffron" /> {ngo.city} · {ngo.mission}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {!ngo.isVerified && (
-                <Link
-                  href="/ngo/verify"
-                  className="flex items-center gap-2 rounded-full border border-terra/40 bg-terra/10 px-5 py-3 text-[0.82rem] font-bold text-terra transition-all hover:bg-terra hover:text-foam shadow-sm"
+      {/* header with NGO background image */}
+      <div className={`relative overflow-hidden border-b border-ink/10 pt-28 pb-10 md:pt-32 ${ngo.coverImageUrl ? "min-h-[26rem]" : ""}`}>
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 bg-cover bg-center ${ngo.coverImageUrl ? "" : "opacity-20"}`}
+          style={{ backgroundImage: `url('${ngo.coverImageUrl ?? DEFAULT_COVER_URL}')` }}
+        />
+        {ngo.coverImageUrl ? (
+          <>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-paper via-paper/75 to-transparent" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-b from-transparent to-paper" />
+          </>
+        ) : (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-paper/85 via-paper/80 to-paper" />
+        )}
+        <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+          <div className="flex justify-end">
+            <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-full border border-ink/10 bg-paper/85 p-1.5 shadow-card backdrop-blur">
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) updateCover(file);
+                }}
+              />
+              <button
+                type="button"
+                disabled={coverBusy}
+                onClick={() => coverInputRef.current?.click()}
+                className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[0.8rem] font-semibold shadow-sm backdrop-blur transition-all disabled:opacity-60 bg-paper text-ink hover:bg-cream"
+              >
+                <ImagePlus className="h-4 w-4" /> {coverBusy ? "Uploading…" : ngo.coverImageUrl ? "Change cover photo" : "Add cover photo"}
+              </button>
+              {ngo.coverImageUrl && (
+                <button
+                  type="button"
+                  disabled={coverBusy}
+                  onClick={() => updateCover(null)}
+                  title="Remove cover photo"
+                  aria-label="Remove cover photo"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-paper text-ink/60 shadow-sm transition-all hover:text-terra disabled:opacity-60"
                 >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+              {!ngo.isVerified && (
+                <Link href="/ngo/verify" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[0.8rem] font-semibold shadow-sm backdrop-blur transition-all disabled:opacity-60 bg-terra/10 font-bold text-terra hover:bg-terra hover:text-foam">
                   <ShieldCheck className="h-4 w-4" /> Complete Verification
                 </Link>
               )}
-              <Link
-                href="/ngo/post-need"
-                className="flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-[0.85rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift"
-              >
+              <Link href="/ngo/post-need" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[0.8rem] font-semibold shadow-sm backdrop-blur transition-all disabled:opacity-60 bg-night text-foam hover:bg-saffron">
                 <Plus className="h-4 w-4" /> Post a need
               </Link>
             </div>
           </div>
 
-          {!ngo.isVerified && (
+          <div className={`inline-block max-w-full ${ngo.coverImageUrl ? "mt-40 rounded-2xl bg-paper/85 px-6 py-5 shadow-card backdrop-blur" : "mt-6"}`}>
+            <p className="text-[0.7rem] font-semibold tracking-[0.3em] text-saffron uppercase">NGO portal</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-4xl font-medium tracking-tight md:text-5xl">{ngo.name}</h1>
+              <VerifiedChip verified={ngo.isVerified} badge={ngo.badge} />
+            </div>
+            <p className="mt-3 flex items-center gap-2 text-sm text-ink/70">
+              <MapPin className="h-3.5 w-3.5 text-saffron" /> {ngo.city} · {ngo.mission}
+            </p>
+          </div>
+
+          {!ngo.isVerified && verification?.status !== "PENDING_VERIFICATION" && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-terra/30 bg-terra/10 p-5 shadow-card"
+              className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-terra/30 bg-paper/90 p-5 shadow-card backdrop-blur"
             >
               <div className="flex items-center gap-3">
-                <div className="grid h-12 w-12 place-items-center rounded-xl bg-terra text-foam">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-terra text-foam">
                   <ShieldAlert className="h-6 w-6" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-ink">Action Required: Complete NGO Verification</h3>
                   <p className="text-xs text-ink/70">
-                    Upload your 80G certificate, PAN, and Bank proof to unlock monetary (FUNDS) campaigns, Direct UPI QR donations, and instant 80G tax receipt issuance.
+                    Upload your 80G certificate, PAN, and Bank proof to unlock need publishing, monetary (FUNDS) campaigns, and instant 80G tax receipts.
                   </p>
                 </div>
               </div>
@@ -240,18 +309,26 @@ export default function DashboardClient() {
             </motion.div>
           )}
 
-          {verification && verification.status !== "VERIFIED" && (
+          {verification && verification.status === "PENDING_VERIFICATION" && !ngo.isVerified && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-4 flex items-start gap-3 rounded-2xl border border-marigold/40 bg-marigold/10 px-5 py-4 text-[0.83rem] text-ink/75"
+              className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-marigold/60 border-l-4 border-l-saffron bg-paper px-5 py-4 text-[0.9rem] font-medium text-ink shadow-card"
             >
-              <ShieldAlert className="mt-0.5 h-4.5 w-4.5 shrink-0 text-saffron" />
-              <p>
-                <span className="font-bold">Verification {verification.status.replace(/_/g, " ")}</span> — you can post goods and
-                volunteering needs now; monetary (FUNDS) requests unlock once an admin approves your file.
-                {verification.rejectionReason && <span className="block mt-1 text-terra">Reason noted: {verification.rejectionReason}</span>}
-              </p>
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-saffron text-foam">
+                  <ShieldAlert className="h-5 w-5" />
+                </span>
+                <p>
+                  <strong className="font-bold text-saffron">Verification Awaited</strong> — your compliance documents are under admin review. Need publishing will unlock once approved.
+                </p>
+              </div>
+              <Link
+                href="/ngo/verify"
+                className="rounded-full border border-marigold/50 bg-paper px-4 py-2 text-xs font-semibold text-ink hover:border-marigold"
+              >
+                View submission
+              </Link>
             </motion.div>
           )}
 
@@ -260,7 +337,7 @@ export default function DashboardClient() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => setProofNeed(proofWindowNeed)}
-              className="mt-4 flex w-full items-center justify-between rounded-2xl border border-terra/30 bg-terra/8 px-5 py-4 text-left transition-all hover:bg-terra/12"
+              className="mt-4 flex w-full items-center justify-between rounded-2xl border border-terra/30 bg-paper/90 px-5 py-4 text-left shadow-card backdrop-blur transition-all hover:bg-paper"
             >
               <span className="flex items-center gap-3 text-[0.83rem] font-medium text-terra">
                 <Timer className="h-4.5 w-4.5" />
@@ -301,83 +378,79 @@ export default function DashboardClient() {
           ))}
         </Stagger>
 
-        <div className="mt-12 grid gap-10 xl:grid-cols-[1.5fr_1fr]">
-          {/* needs */}
-          <div>
-            <SectionHeading overline="Lifecycle board" title="Needs in flight" />
-            <div className="mt-7 space-y-3.5">
-              {data.needs.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-8 text-center text-sm text-ink/50">
-                  Nothing posted yet — your first need is one sentence away.
-                </p>
-              )}
-              {data.needs.map((n) => {
-                const proofLeft = daysLeft(n.proofDueAt);
-                return (
-                  <motion.div
-                    key={n.id}
-                    initial={{ opacity: 0, y: 16 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    className="rounded-2xl border border-ink/10 bg-cream p-5 shadow-card transition-all hover:shadow-lift"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <UrgencyBadge urgency={n.urgency} />
-                        <StatusPill status={n.status} />
-                        {n.isAtRisk && (
-                          <span className="rounded-full bg-terra/12 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-terra uppercase">
-                            At-Risk (ML)
-                          </span>
+        <div className="mt-12 space-y-8">
+          <DashboardPanel overline="Lifecycle board" title="Needs in flight" count={data.needs.length}>
+            {data.needs.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-8 text-center text-sm text-ink/50">
+                Nothing posted yet — your first need is one sentence away.
+              </p>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {data.needs.map((n) => {
+                  const proofLeft = daysLeft(n.proofDueAt);
+                  return (
+                    <motion.div
+                      key={n.id}
+                      initial={{ opacity: 0, y: 16 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true }}
+                      className="flex h-full flex-col rounded-2xl border border-ink/10 bg-cream p-5 shadow-card transition-all hover:shadow-lift"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <UrgencyBadge urgency={n.urgency} />
+                          <StatusPill status={n.status} />
+                          {n.isAtRisk && (
+                            <span className="rounded-full bg-terra/12 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-terra uppercase">
+                              At-Risk (ML)
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[0.7rem] text-ink/45">{n.locationCity} · due {formatDate(n.deadline)}</span>
+                      </div>
+                      <p className="font-display mt-3 text-[1.1rem] leading-snug font-medium">{n.title}</p>
+                      <div className="mt-3 mb-4 flex items-center gap-3">
+                        <ProgressBar pct={n.fulfillmentPct} tone={n.fulfillmentPct >= 100 ? "leaf" : "marigold"} />
+                        <span className="shrink-0 text-[0.74rem] font-semibold text-ink/60">
+                          {n.quantityFulfilled.toLocaleString("en-IN")}/{n.quantityRequired.toLocaleString("en-IN")} {n.unit}s
+                        </span>
+                      </div>
+                      <div className="mt-auto flex items-center justify-between border-t border-ink/8 pt-3.5">
+                        <span className="text-[0.72rem] text-ink/50">
+                          {n.raisedInPaise > 0 ? `${inrFromPaise(n.raisedInPaise)} routed here` : "No funds routed yet"}
+                        </span>
+                        {n.status === "PROOF_PENDING" && (
+                          <button
+                            onClick={() => setProofNeed(n)}
+                            className="flex items-center gap-1.5 rounded-full bg-terra px-4 py-2 text-[0.72rem] font-bold text-foam transition-all hover:shadow-lift"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            Upload proof{proofLeft != null && ` · ${proofLeft}d left`}
+                          </button>
+                        )}
+                        {n.status === "CLOSED_VERIFIED" && (
+                          <button
+                            onClick={() => setReportNeed({ ...n, proofInvoicesUrl: n.proofInvoicesUrl ?? [], proofPhotosUrl: n.proofPhotosUrl ?? [] })}
+                            className="flex items-center gap-1.5 rounded-full bg-leaf/10 px-4 py-2 text-[0.72rem] font-bold text-leaf transition-all hover:bg-leaf hover:text-foam"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" /> View utilization report
+                          </button>
                         )}
                       </div>
-                      <span className="text-[0.7rem] text-ink/45">{n.locationCity} · due {formatDate(n.deadline)}</span>
-                    </div>
-                    <p className="font-display mt-3 text-[1.1rem] leading-snug font-medium">{n.title}</p>
-                    <div className="mt-3 flex items-center gap-3">
-                      <ProgressBar pct={n.fulfillmentPct} tone={n.fulfillmentPct >= 100 ? "leaf" : "marigold"} />
-                      <span className="shrink-0 text-[0.74rem] font-semibold text-ink/60">
-                        {n.quantityFulfilled.toLocaleString("en-IN")}/{n.quantityRequired.toLocaleString("en-IN")} {n.unit}s
-                      </span>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-ink/8 pt-3.5">
-                      <span className="text-[0.72rem] text-ink/50">
-                        {n.raisedInPaise > 0 ? `${inrFromPaise(n.raisedInPaise)} routed here` : "No funds routed yet"}
-                      </span>
-                      {n.status === "PROOF_PENDING" && (
-                        <button
-                          onClick={() => setProofNeed(n)}
-                          className="flex items-center gap-1.5 rounded-full bg-terra px-4 py-2 text-[0.72rem] font-bold text-foam transition-all hover:shadow-lift"
-                        >
-                          <Camera className="h-3.5 w-3.5" />
-                          Upload proof{proofLeft != null && ` · ${proofLeft}d left`}
-                        </button>
-                      )}
-                      {n.status === "CLOSED_VERIFIED" && (
-                        <button
-                          onClick={() => setReportNeed({ ...n, proofInvoicesUrl: n.proofInvoicesUrl ?? [], proofPhotosUrl: n.proofPhotosUrl ?? [] })}
-                          className="flex items-center gap-1.5 rounded-full bg-leaf/10 px-4 py-2 text-[0.72rem] font-bold text-leaf transition-all hover:bg-leaf hover:text-foam"
-                        >
-                          <ShieldCheck className="h-3.5 w-3.5" /> View utilization report
-                        </button>
-                      )}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </DashboardPanel>
 
-          {/* donations + volunteers */}
-          <div className="space-y-10">
-            <div>
-              <SectionHeading overline="Payments" title="Donations & receipts" />
-              <div className="mt-7 space-y-2.5">
-                {data.donations.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-6 text-center text-[0.8rem] text-ink/50">
-                    Donations appear the moment a payment signature verifies.
-                  </p>
-                )}
+          <DashboardPanel overline="Payments" title="Donations & receipts" count={data.donations.length}>
+            {data.donations.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-6 text-center text-[0.8rem] text-ink/50">
+                Donations appear the moment a payment signature verifies.
+              </p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
                 {data.donations.map((d) => (
                   <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink/8 bg-cream px-4 py-3">
                     <div className="min-w-0">
@@ -406,16 +479,16 @@ export default function DashboardClient() {
                   </div>
                 ))}
               </div>
-            </div>
+            )}
+          </DashboardPanel>
 
-            <div>
-              <SectionHeading overline="People" title="Volunteer matches" />
-              <div className="mt-7 space-y-2.5">
-                {data.volunteers.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-6 text-center text-[0.8rem] text-ink/50">
-                    Skilled volunteers matched by the engine will land here.
-                  </p>
-                )}
+          <DashboardPanel overline="People" title="Volunteer matches" count={data.volunteers.length}>
+            {data.volunteers.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-ink/15 bg-cream/60 p-6 text-center text-[0.8rem] text-ink/50">
+                Skilled volunteers matched by the engine will land here.
+              </p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
                 {data.volunteers.map((v) => (
                   <div key={v.id} className="rounded-xl border border-ink/8 bg-cream px-4 py-3">
                     <div className="flex items-center justify-between">
@@ -450,13 +523,33 @@ export default function DashboardClient() {
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
+            )}
+          </DashboardPanel>
         </div>
       </div>
 
       <NgoUtilizationUploadModal need={proofNeed} onClose={() => setProofNeed(null)} onUploaded={load} />
       <NgoUtilizationReportModal need={reportNeed} onClose={() => setReportNeed(null)} />
+    </section>
+  );
+}
+
+function DashboardPanel({ overline, title, count, children }: { overline: string; title: string; count: number; children: ReactNode }) {
+  return (
+    <section className="rounded-3xl border border-ink/10 bg-paper/60 p-6 shadow-card md:p-8">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-ink/8 pb-5">
+        <div>
+          <p className="flex items-center gap-3 text-[0.7rem] font-semibold tracking-[0.32em] text-saffron uppercase">
+            <span className="h-px w-8 bg-saffron/50" />
+            {overline}
+          </p>
+          <h2 className="font-display mt-2 text-2xl font-medium md:text-3xl">{title}</h2>
+        </div>
+        <span className="rounded-full border border-ink/10 bg-cream px-3 py-1 text-[0.7rem] font-semibold text-ink/55">
+          {count} {count === 1 ? "entry" : "entries"}
+        </span>
+      </header>
+      <div className="mt-6">{children}</div>
     </section>
   );
 }

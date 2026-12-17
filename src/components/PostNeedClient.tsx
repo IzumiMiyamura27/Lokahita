@@ -205,6 +205,52 @@ export default function PostNeedClient() {
     );
   }
 
+  if (ngo && !ngo.isVerified) {
+    return (
+      <section className="mx-auto max-w-2xl px-5 pt-36 pb-24 text-center">
+        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-marigold/15 text-saffron">
+          <ShieldAlert className="h-9 w-9" />
+        </div>
+        <p className="mt-6 text-[0.7rem] font-semibold tracking-[0.28em] text-saffron uppercase">Verification Awaited</p>
+        <h1 className="font-display mt-3 text-[2.2rem] font-medium">Your NGO verification is awaited</h1>
+        <p className="mx-auto mt-3 max-w-md text-[0.9rem] leading-relaxed text-ink/60">
+          {ngo.name} cannot post needs until verification is completed and approved. Submit your compliance documents or check your review status to unlock publishing.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/ngo/verify" className="rounded-full bg-night px-6 py-3 text-[0.82rem] font-semibold text-foam hover:bg-saffron">
+            Complete verification
+          </Link>
+          <Link href="/ngo/dashboard" className="rounded-full border border-ink/15 px-6 py-3 text-[0.82rem] font-semibold hover:border-ink/35">
+            Back to dashboard
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (ngo && !ngo.isVerified) {
+    return (
+      <section className="mx-auto max-w-2xl px-5 pt-36 pb-24 text-center">
+        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-marigold/15 text-saffron">
+          <ShieldAlert className="h-9 w-9" />
+        </div>
+        <p className="mt-6 text-[0.7rem] font-semibold tracking-[0.28em] text-saffron uppercase">Verification Awaited</p>
+        <h1 className="font-display mt-3 text-[2.2rem] font-medium">Your NGO verification is awaited</h1>
+        <p className="mx-auto mt-3 max-w-md text-[0.9rem] leading-relaxed text-ink/60">
+          {ngo.name} cannot post needs until verification is completed and approved. Submit your compliance documents or check your review status to unlock publishing.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/ngo/verify" className="rounded-full bg-night px-6 py-3 text-[0.82rem] font-semibold text-foam hover:bg-saffron">
+            Complete verification
+          </Link>
+          <Link href="/ngo/dashboard" className="rounded-full border border-ink/15 px-6 py-3 text-[0.82rem] font-semibold hover:border-ink/35">
+            Back to dashboard
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute -top-20 right-[-6%] h-[24rem] w-[24rem] rounded-full bg-leaf/10 blur-3xl" />
@@ -255,7 +301,7 @@ export default function PostNeedClient() {
                 </motion.p>
               )}
               <p className="mt-4 text-center text-[0.66rem] text-ink/40">
-                Unverified NGOs can post goods & volunteering needs — monetary (FUNDS) requests unlock after verification.
+                Only verified NGOs can publish needs on Lokahita.
               </p>
             </div>
           </Reveal>
