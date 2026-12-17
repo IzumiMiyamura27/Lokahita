@@ -60,6 +60,26 @@ export default function RadarClient() {
   }, [origin, radiusKm]);
 
   useEffect(() => {
+    const syncUserLocation = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (!res.ok) return;
+        const me = await res.json();
+        const u = me?.user;
+        if (typeof u?.lat === "number" && typeof u?.lng === "number") {
+          setOrigin({ lat: u.lat, lng: u.lng });
+          setOriginLabel(u.city || "Your saved location");
+        }
+      } catch {
+        // Keep default location
+      }
+    };
+    syncUserLocation();
+    window.addEventListener("lokahita:auth-changed", syncUserLocation);
+    return () => window.removeEventListener("lokahita:auth-changed", syncUserLocation);
+  }, []);
+
+  useEffect(() => {
     load();
   }, [load]);
 

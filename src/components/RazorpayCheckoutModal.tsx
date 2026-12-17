@@ -115,7 +115,7 @@ export default function RazorpayCheckoutModal({
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [directUpiSubmitting, setDirectUpiSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [authState, setAuthState] = useState<"unknown" | "signed-in" | "signed-out">("unknown");
+  const [authState, setAuthState] = useState<"unknown" | "signed-in" | "signed-out" | "ngo-blocked">("unknown");
   const [result, setResult] = useState<{ receiptNumber: string | null; is80gIssued: boolean; receiptUrl: string; needStatus: string } | null>(null);
 
   const effective = custom ? Math.max(1, Math.floor(Number(custom) || 0)) : amount;
@@ -140,7 +140,9 @@ export default function RazorpayCheckoutModal({
       fetch("/api/auth/me")
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (data?.user?.name) {
+          if (data?.user?.role === "NGO") {
+            setAuthState("ngo-blocked");
+          } else if (data?.user?.name) {
             setDonorName(data.user.name);
             setAuthState("signed-in");
           } else {
@@ -291,6 +293,18 @@ export default function RazorpayCheckoutModal({
               <div className="grid place-items-center px-6 py-14">
                 <div className="ring-track h-10 w-10 rounded-full" />
                 <p className="mt-4 text-[0.74rem] font-medium text-ink/45">Checking your membership…</p>
+              </div>
+            )}
+
+            {stage === "form" && authState === "ngo-blocked" && (
+              <div className="px-6 py-9 text-center">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-terra/15 text-terra">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <h4 className="font-display mt-4 text-[1.35rem] font-medium">Donor account required</h4>
+                <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink/60">
+                  NGO accounts cannot donate to other NGOs. Please sign out and sign in with a Donor account to contribute.
+                </p>
               </div>
             )}
 

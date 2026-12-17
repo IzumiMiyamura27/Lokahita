@@ -155,26 +155,28 @@ export default function SettingsClient({ initialUser }: { initialUser: SettingsU
             <label className="block text-[0.7rem] font-semibold tracking-wider text-ink/55 uppercase">
               City
             </label>
-            <select
+            <input
+              type="text"
+              list="lokahita-cities"
               value={city}
               onChange={(e) => {
                 const nextCity = e.target.value;
                 setCity(nextCity);
-                const found = CITIES.find((c) => c.name === nextCity);
+                const found = CITIES.find((c) => c.name.toLowerCase() === nextCity.trim().toLowerCase());
                 if (found) {
                   setLat(found.lat);
                   setLng(found.lng);
                 }
                 setSaved(false);
               }}
+              placeholder="e.g. Mumbai, Pune, Thane"
               className="mt-1.5 w-full rounded-xl border border-ink/15 bg-paper px-4 py-2.5 text-sm font-medium text-ink outline-none focus:border-marigold"
-            >
+            />
+            <datalist id="lokahita-cities">
               {CITIES.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
+                <option key={c.name} value={c.name} />
               ))}
-            </select>
+            </datalist>
           </div>
         </div>
 

@@ -32,6 +32,9 @@ export async function POST(req: Request) {
   if (!sessionUser) {
     return Response.json({ error: "Please sign in to submit a donation receipt", authRequired: true }, { status: 401 });
   }
+  if (sessionUser.role === "NGO") {
+    return Response.json({ error: "NGO accounts cannot donate to other NGOs. Please sign in with a Donor account." }, { status: 403 });
+  }
 
   const formData = await req.formData().catch(() => null);
   if (!formData) {

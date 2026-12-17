@@ -23,6 +23,9 @@ export async function POST(req: Request) {
   if (!sessionUser) {
     return Response.json({ error: "Please sign in to volunteer", authRequired: true }, { status: 401 });
   }
+  if (sessionUser.role === "NGO") {
+    return Response.json({ error: "NGO accounts cannot volunteer or pledge to other NGOs." }, { status: 403 });
+  }
 
   if (!body?.needId) return Response.json({ error: "needId is required" }, { status: 422 });
 

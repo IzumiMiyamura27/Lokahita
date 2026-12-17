@@ -40,8 +40,14 @@ export async function POST(req: Request) {
   } | null;
 
   const sessionUser = await getSessionUser();
-  if (!sessionUser || sessionUser.role !== "DONOR") {
+  if (!sessionUser) {
     return Response.json({ error: "Sign in with a donor account to donate", authRequired: true }, { status: 401 });
+  }
+  if (sessionUser.role === "NGO") {
+    return Response.json({ error: "NGO accounts cannot donate to other NGOs. Please sign in with a Donor account." }, { status: 403 });
+  }
+  if (sessionUser.role !== "DONOR") {
+    return Response.json({ error: "Only Donor accounts can make donations" }, { status: 403 });
   }
 
   const needId = sanitizeText(body?.needId);

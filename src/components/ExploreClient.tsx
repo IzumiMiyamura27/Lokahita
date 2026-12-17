@@ -26,6 +26,7 @@ export default function ExploreClient() {
   const { savedIds, toggleSaved, isSaved } = useSavedNeeds();
   const [toast, setToast] = useState("");
   const [query, setQuery] = useState("");
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [ranking, setRanking] = useState(false);
   const [rankMap, setRankMap] = useState<Map<string, { rank: number; score: number }> | null>(null);
 
@@ -33,7 +34,15 @@ export default function ExploreClient() {
     setLoading(true);
     setLoadError("");
     try {
-      const res = await fetch("/api/needs");
+      const meRes = await fetch("/api/auth/me").catch(() => null);
+      const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+      const lat = meData?.user?.lat;
+      const lng = meData?.user?.lng;
+      const qs = typeof lat === "number" && typeof lng === "number" ? `?lat=${lat}&lng=${lng}` : "";
+      if (typeof lat === "number" && typeof lng === "number") {
+        setUserCoords({ lat, lng });
+      }
+      const res = await fetch(`/api/needs${qs}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Could not load live needs");
       setAll(data.needs ?? []);
@@ -79,7 +88,12 @@ export default function ExploreClient() {
       const res = await fetch("/api/ai/match-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, limit: 50, rankAll: true }),
+        body: JSON.stringify({
+          query: q,
+          limit: 50,
+          rankAll: true,
+          ...(userCoords ? { lat: userCoords.lat, lng: userCoords.lng } : {}),
+        }),
       });
       const data = await res.json();
       const map = new Map<string, { rank: number; score: number }>();

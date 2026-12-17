@@ -21,8 +21,11 @@ export async function GET(req: Request) {
   const urgency = url.searchParams.get("urgency") as Urgency | null;
   const includeAll = url.searchParams.get("all") === "1";
   const ngoId = url.searchParams.get("ngoId");
-  const lat = Number(url.searchParams.get("lat")) || DEFAULT_LOCATION.lat;
-  const lng = Number(url.searchParams.get("lng")) || DEFAULT_LOCATION.lng;
+  const hasLat = url.searchParams.has("lat") && Number.isFinite(Number(url.searchParams.get("lat")));
+  const hasLng = url.searchParams.has("lng") && Number.isFinite(Number(url.searchParams.get("lng")));
+  const sessionUser = !hasLat || !hasLng ? await getSessionUser() : null;
+  const lat = hasLat ? Number(url.searchParams.get("lat")) : (sessionUser?.lat ?? DEFAULT_LOCATION.lat);
+  const lng = hasLng ? Number(url.searchParams.get("lng")) : (sessionUser?.lng ?? DEFAULT_LOCATION.lng);
 
   const { limit, cursor } = parsePaginationParams(url, 12, 50);
 
@@ -147,9 +150,15 @@ export async function POST(req: Request) {
         .where(eq(ngos.id, ngo.id));
     }
 
-    const city = CITIES.find((c) => c.name === (sanitizeText(body?.locationCity) || ngo.city)) ?? CITIES[0];
-    const lat = typeof body?.latitude === "number" ? body.latitude : city.lat;
-    const lng = typeof body?.longitude === "number" ? body.longitude : city.lng;
+    const rawCity = sanitizeText(body?.locationCity) || ngo.city;
+    const matchedCity = CITIES.find(
+      (c) =>
+        c.name.toLowerCase() === rawCity.toLowerCase() ||
+        rawCity.toLowerCase().includes(c.name.toLowerCase()),
+    );
+    const cityName = rawCity || matchedCity?.name || ngo.city;
+    const lat = typeof body?.latitude === "number" && Number.isFinite(body.latitude) ? body.latitude : (matchedCity?.lat ?? ngo.lat);
+    const lng = typeof body?.longitude === "number" && Number.isFinite(body.longitude) ? body.longitude : (matchedCity?.lng ?? ngo.lng);
     const deadlineDays = Math.min(120, Math.max(1, body?.deadlineDays ?? 14));
     const deadline = new Date(Date.now() + deadlineDays * 86_400_000);
     const unit = sanitizeText(body?.unit) || "unit";
@@ -160,7 +169,7 @@ export async function POST(req: Request) {
         title,
         rawText,
         category,
-        locationCity: city.name,
+        locationCity: cityName,
         unit,
         requiredSkills,
       }),
@@ -176,7 +185,7 @@ export async function POST(req: Request) {
         urgency: body?.urgency ?? "MEDIUM",
         quantityRequired: Math.round(quantity),
         unit,
-        locationCity: city.name,
+        locationCity: cityName,
         lat,
         lng,
         deadline,

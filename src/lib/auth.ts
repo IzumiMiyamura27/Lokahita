@@ -164,6 +164,8 @@ export function publicUser(user: User) {
     email: user.email,
     role: user.role,
     city: user.city,
+    lat: user.lat ?? null,
+    lng: user.lng ?? null,
     skills: user.skills ?? [],
   };
 }

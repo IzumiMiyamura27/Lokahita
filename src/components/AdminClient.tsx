@@ -464,6 +464,9 @@ export default function AdminClient() {
                           <p className={`truncate text-[0.68rem] ${active ? "text-foam/50" : "text-ink/45"}`}>
                             {item.ngo.city} · filed {formatDate(item.createdAt)}
                           </p>
+                          <p className={`mt-0.5 truncate font-mono text-[0.66rem] ${active ? "text-marigold" : "text-saffron"}`}>
+                            Darpan: {item.darpanId || "Pending"}
+                          </p>
                           <StatusMini status={item.status} dark={active} />
                         </div>
                       </div>
