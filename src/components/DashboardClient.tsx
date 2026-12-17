@@ -378,6 +378,46 @@ export default function DashboardClient() {
           ))}
         </Stagger>
 
+        {/* About the organisation */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-3xl border border-ink/10 bg-paper/60 p-6 shadow-card md:p-8"
+        >
+          <header className="border-b border-ink/8 pb-5">
+            <p className="flex items-center gap-3 text-[0.7rem] font-semibold tracking-[0.32em] text-saffron uppercase">
+              <span className="h-px w-8 bg-saffron/50" />
+              About this organisation
+            </p>
+            <h2 className="font-display mt-2 text-2xl font-medium md:text-3xl">{ngo.name}</h2>
+          </header>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div>
+              <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">Mission</p>
+              <p className="mt-2 text-sm leading-relaxed text-ink/80">{ngo.mission}</p>
+            </div>
+            <div>
+              <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">Location</p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-ink/80">
+                <MapPin className="h-4 w-4 text-saffron" /> {ngo.city}
+              </p>
+            </div>
+            <div>
+              <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">Registered legal name</p>
+              <p className="mt-2 text-sm text-ink/80">{ngo.registeredName}</p>
+            </div>
+            <div>
+              <p className="text-[0.68rem] font-semibold tracking-widest text-ink/45 uppercase">Verification status</p>
+              <div className="mt-2 flex items-center gap-2">
+                <VerifiedChip verified={ngo.isVerified} badge={ngo.badge} />
+                <span className="text-sm text-ink/60">
+                  {ngo.isVerified ? "Verified and can receive donations" : "Verification pending"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
         <div className="mt-12 space-y-8">
           <DashboardPanel overline="Lifecycle board" title="Needs in flight" count={data.needs.length}>
             {data.needs.length === 0 ? (
