@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, MessageSquareText, Radar, ShieldCheck, Waypoints } from "lucide-react";
+import { BadgeCheck, MessageSquareText, ShieldCheck, Waypoints } from "lucide-react";
 import { SectionHeading } from "@/components/ui-bits";
 
 export const metadata: Metadata = {
@@ -94,17 +93,6 @@ export default function AboutPage() {
           </ol>
         </div>
 
-        <div className="mt-14 flex flex-col items-center gap-4 text-center">
-          <h2 className="font-display text-[1.8rem] font-medium">Start where you are</h2>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/radar" className="flex items-center gap-2 rounded-full bg-night px-6 py-3.5 text-sm font-semibold text-foam hover:bg-saffron">
-              <Radar className="h-4 w-4" /> Scan near me
-            </Link>
-            <Link href="/explore" className="flex items-center gap-2 rounded-full border border-ink/15 px-6 py-3.5 text-sm font-semibold hover:border-ink/35">
-              Browse all needs <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
       </section>
     </div>
   );
