@@ -69,24 +69,31 @@ def generate_synthetic_historical_dataset(n_samples: int = 1200) -> tuple[np.nda
 
         feats = extract_features(cat, qty, urg, dl_days, city, s_count)
 
-        # Baseline log-odds logic:
-        # High urgency + tier 1 city + moderate quantity + reasonable deadline (>5 days) increases odds
-        # Massive quantity with very short deadline (<3 days) increases risk of failure
-        log_odds = 0.6  # baseline positive
-        log_odds += 0.8 if feats[4] == 1.0 else -0.3  # Tier 1 city boost
-        log_odds += 0.5 if urg == "HIGH" else (-0.2 if urg == "LOW" else 0.1)
+        # Realistic log-odds model for NGO need fulfilment vs. expiry risk:
+        # Tier-1 city, high urgency, adequate deadline, and FOOD/MEDICAL boost fulfilment;
+        # large targets on short deadlines, non-Tier-1 cities, and multi-skill bottlenecks increase risk.
+        log_odds = -0.15
+        log_odds += 1.1 if feats[4] == 1.0 else -0.8
+        log_odds += 0.8 if urg == "HIGH" else (-0.6 if urg == "LOW" else 0.1)
 
-        # Realistic friction: very large targets need more time
-        if feats[1] > 4.5 and dl_days < 7:  # > 30,000 units/rupees in < 7 days
-            log_odds -= 1.6
-        elif dl_days >= 10:
-            log_odds += 0.7
+        if dl_days < 5:
+            log_odds -= 1.2
+        elif dl_days >= 14:
+            log_odds += 1.0
+        elif dl_days >= 7:
+            log_odds += 0.3
 
-        # Food & medical have slightly higher organic donor engagement
+        if feats[1] > 3.5 and dl_days < 7:
+            log_odds -= 1.8
+        if cat == "FUNDS" and feats[1] > 5.0:
+            log_odds -= 0.8
+        if s_count >= 2:
+            log_odds -= 0.6
+
         if cat in ["FOOD", "MEDICAL"]:
-            log_odds += 0.5
+            log_odds += 0.6
 
-        prob = 1.0 / (1.0 + math.exp(-log_odds))
+        prob = 1.0 / (1.0 + math.exp(-(log_odds * 1.5)))
         label = 1 if random.random() < prob else 0
 
         X_list.append(feats)
@@ -97,14 +104,17 @@ def generate_synthetic_historical_dataset(n_samples: int = 1200) -> tuple[np.nda
 
 def train_and_save_model() -> None:
     print("[*] Generating historical dataset for Random Forest training...")
-    X, y = generate_synthetic_historical_dataset(1500)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    X, y = generate_synthetic_historical_dataset(3000)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
 
     print(f"[*] Training RandomForestClassifier on {len(X_train)} samples...")
     clf = RandomForestClassifier(
-        n_estimators=100,
-        max_depth=6,
-        min_samples_leaf=3,
+        n_estimators=300,
+        max_depth=10,
+        min_samples_leaf=2,
+        class_weight="balanced",
         random_state=42,
     )
     clf.fit(X_train, y_train)

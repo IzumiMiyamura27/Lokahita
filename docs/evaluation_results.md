@@ -1,6 +1,6 @@
 # Lokahita Matching Engine — Empirical Evaluation Report
 
-**Evaluation Date:** 2026-11-24 23:31:26  
+**Evaluation Date:** 2026-12-17 13:26:44  
 **Benchmark Queries:** 25 queries across exact keyword, synonym expansion, cross-modal funds, domain terminology and vocabulary mismatch intents.  
 **Corpus Size:** Active verified NGO needs across 5 major urban sectors.
 
@@ -16,7 +16,7 @@
 | **Recall@5 (R@5)** | 80.0% | **100.0%** | +20.0% | +25.0% |
 | **F1-Score@5** | 26.7% | **33.3%** | +6.7% | **+25.0%** |
 | **Mean Reciprocal Rank (MRR)** | 0.780 | **0.980** | +0.200 | **+25.6%** |
-| **Average Query Latency** | 0.05 ms | 0.46 ms | — | Fast sub-10ms response |
+| **Average Query Latency** | 0.39 ms | 4.07 ms | — | Fast sub-10ms response |
 
 ---
 

@@ -162,10 +162,10 @@ export const SKILL_KEYWORDS: Array<[RegExp, string]> = [
 
 /** Category scoring lexicon for the plain-text parser. */
 export const CATEGORY_LEXICON: Array<[NeedCategory, RegExp]> = [
-  ["FOOD", /food|rice|wheat|atta|dal|grocery|groceries|ration|meal|meals|khichdi|grain|oil|biscuit|snack|vegetable|milk|bread/i],
-  ["CLOTHING", /t[\s-]?shirts?|shirts?|garments?|blanket|sweater|jacket|cloth|clothes|clothing|shawl|woollen|woolen|warm|cardigan|sock|uniform|saree|kurta|shoe/i],
-  ["EDUCATION", /book|books|school|tuition|scholarship|stationery|notebook|bag|exam|fee|fees|library|tablet|computer|laptop|phone|mobile|smartphone|cellphone|classroom|studen/i],
-  ["MEDICAL", /medic|medical|surgery|vaccine|vaccination|hospital|camp|oxygen|wheelchair|medicine|tablet|insulin|dental|checkup|check-up|ambulance|blood/i],
-  ["FUNDS", /fund|funds|money|₹|rupee|lakh|crore|donation|fundrais|sponsor|monetary|cash/i],
-  ["VOLUNTEER_TIME", /volunteer|hour|hours|weekend|teach|tutor|mentor|coach|help out|manpower|people to|hands/i],
+  ["FOOD", /\b(?:food|rice|chawal|wheat|atta|dal|lentils?|grocery|groceries|ration|rations|meal|meals|khichdi|khana|grain|grains|cooking oil|oil|biscuit|biscuits|snack|snacks|vegetable|vegetables|milk|bread)\b/i],
+  ["CLOTHING", /\b(?:t[\s-]?shirts?|shirts?|garments?|blanket|blankets|sweater|sweaters|jacket|jackets|cloth|clothes|clothing|kapde|shawl|shawls|woollen|woolen|warm|cardigan|cardigans|sock|socks|uniform|uniforms|saree|sarees|kurta|kurtas|shoe|shoes|footwear)\b/i],
+  ["EDUCATION", /\b(?:book|books|kitab|school|tuition|scholarship|scholarships|stationery|notebook|notebooks|school bag|school bags|exam|exams|fee|fees|library|tablet|tablets|computer|computers|laptop|laptops|phone|phones|mobile|mobiles|smartphone|smartphones|cellphone|cellphones|classroom|student|students)\b/i],
+  ["MEDICAL", /\b(?:medic\w*|medical|surgery|surgeries|vaccine|vaccines|vaccination|hospital|hospitals|health camp|camp|oxygen|wheelchair|wheelchairs|medicine|medicines|dawai|insulin|dental|checkup|check-up|ambulance|blood)\b/i],
+  ["FUNDS", /\b(?:fund|funds|money|rupee|rupees|lakh|lakhs|crore|crores|donation|donations|fundrais\w*|sponsor\w*|monetary|cash|paise)\b|₹/i],
+  ["VOLUNTEER_TIME", /\b(?:volunteer|volunteers|volunteering|hour|hours|weekend|weekends|teach|teaching|tutor|tutors|tutoring|mentor|mentoring|coach|coaching|help out|manpower|people to|hands)\b/i],
 ];

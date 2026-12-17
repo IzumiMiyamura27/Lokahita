@@ -58,6 +58,17 @@ const SYNONYMS: Record<string, string[]> = {
   menstrual: ["hygiene", "health", "women"],
   sanitary: ["hygiene", "health", "women"],
   hygiene: ["health", "clean", "sanitary"],
+  chawal: ["rice", "grain", "ration", "food"],
+  khana: ["meal", "food", "kitchen", "ration"],
+  kapde: ["clothes", "clothing", "garments"],
+  dawai: ["medicine", "medical", "health"],
+  kitab: ["book", "books", "school", "education"],
+  footwear: ["shoes", "sandals", "clothing"],
+  dialysis: ["medical", "hospital", "treatment", "health"],
+  ambulance: ["medical", "emergency", "hospital"],
+  scholarship: ["education", "fees", "tuition", "funds", "student"],
+  laptop: ["computer", "device", "digital", "education", "learning"],
+  laptops: ["computers", "devices", "digital", "education", "learning"],
 };
 
 function fnv1a(input: string, seed: number): number {

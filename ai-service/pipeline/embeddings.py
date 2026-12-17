@@ -38,6 +38,16 @@ SYNONYMS = {
     "camp": ["drive", "outreach", "clinic"],
     "volunteer": ["hours", "time", "help"],
     "teach": ["tutor", "education", "mentor"],
+    "chawal": ["rice", "grain", "ration", "food"],
+    "khana": ["meal", "food", "kitchen", "ration"],
+    "kapde": ["clothes", "clothing", "garments"],
+    "dawai": ["medicine", "medical", "health"],
+    "kitab": ["book", "books", "school", "education"],
+    "footwear": ["shoes", "sandals", "clothing"],
+    "dialysis": ["medical", "hospital", "treatment", "health"],
+    "ambulance": ["medical", "emergency", "hospital"],
+    "scholarship": ["education", "fees", "tuition", "funds", "student"],
+    "laptop": ["computer", "device", "digital", "education", "learning"],
 }
 
 
