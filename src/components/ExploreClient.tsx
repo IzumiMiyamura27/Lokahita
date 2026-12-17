@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, Hourglass, LayoutGrid, Search, Sparkles, Wand2, X } from "lucide-react";
+import { BadgeCheck, Bookmark, Hourglass, LayoutGrid, Search, Sparkles, Wand2, X } from "lucide-react";
 import { CATEGORIES, CATEGORY_META, URGENCY_META, type NeedCategory, type Urgency } from "@/lib/constants";
+import { useSavedNeeds } from "@/lib/saved-needs";
+import InKindPledgeModal from "./InKindPledgeModal";
 import NeedCard, { type NeedDTO } from "./NeedCard";
 import RazorpayCheckoutModal from "./RazorpayCheckoutModal";
 import VolunteerModal from "./VolunteerModal";
@@ -19,6 +21,9 @@ export default function ExploreClient() {
   const [urgency, setUrgency] = useState<Urgency | null>(null);
   const [donateNeed, setDonateNeed] = useState<NeedDTO | null>(null);
   const [volunteerNeed, setVolunteerNeed] = useState<NeedDTO | null>(null);
+  const [pledgeNeed, setPledgeNeed] = useState<NeedDTO | null>(null);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const { savedIds, toggleSaved, isSaved } = useSavedNeeds();
   const [toast, setToast] = useState("");
   const [query, setQuery] = useState("");
   const [ranking, setRanking] = useState(false);
@@ -225,6 +230,9 @@ export default function ExploreClient() {
                     index={i}
                     onDonate={setDonateNeed}
                     onVolunteer={setVolunteerNeed}
+                    onPledge={setPledgeNeed}
+                    isSaved={isSaved(n.id)}
+                    onToggleSave={toggleSaved}
                     topSlot={
                       r ? (
                         <span className="rounded-full bg-night/85 px-2.5 py-1 text-[0.6rem] font-bold tracking-wider text-marigold uppercase backdrop-blur">
@@ -241,6 +249,7 @@ export default function ExploreClient() {
       </section>
 
       <RazorpayCheckoutModal need={donateNeed} onClose={() => setDonateNeed(null)} onSuccess={load} />
+      <InKindPledgeModal need={pledgeNeed} onClose={() => setPledgeNeed(null)} />
       <VolunteerModal
         need={volunteerNeed}
         onClose={() => setVolunteerNeed(null)}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, CalendarDays, HandHeart } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, CalendarDays, HandHeart, Package } from "lucide-react";
 import { CATEGORY_META, type NeedCategory, type NeedStatus, type Urgency } from "@/lib/constants";
 import { daysLeft, inrFromPaise } from "@/lib/format";
 import { needImage } from "@/lib/images";
@@ -30,12 +30,18 @@ export default function NeedCard({
   need,
   onDonate,
   onVolunteer,
+  onPledge,
+  isSaved = false,
+  onToggleSave,
   index = 0,
   topSlot,
 }: {
   need: NeedDTO;
   onDonate?: (need: NeedDTO) => void;
   onVolunteer?: (need: NeedDTO) => void;
+  onPledge?: (need: NeedDTO) => void;
+  isSaved?: boolean;
+  onToggleSave?: (needId: string) => void;
   index?: number;
   topSlot?: React.ReactNode;
 }) {
@@ -133,14 +139,41 @@ export default function NeedCard({
                 </Link>
               )
             ) : onDonate ? (
-              <button
-                type="button"
-                onClick={() => onDonate(need)}
-                className="group/btn flex items-center gap-1.5 rounded-full bg-night px-4 py-2 text-[0.74rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift"
-              >
-                Donate
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onToggleSave && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleSave(need.id)}
+                    aria-label={isSaved ? "Remove from saved needs" : "Save need"}
+                    title={isSaved ? "Saved" : "Save need"}
+                    className={`grid h-8 w-8 place-items-center rounded-full border transition-all ${
+                      isSaved
+                        ? "border-saffron bg-saffron/15 text-saffron"
+                        : "border-ink/15 bg-paper text-ink/50 hover:border-ink/30 hover:text-ink"
+                    }`}
+                  >
+                    <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
+                  </button>
+                )}
+                {onPledge && need.category !== "FUNDS" && (
+                  <button
+                    type="button"
+                    onClick={() => onPledge(need)}
+                    title="Pledge items"
+                    className="flex items-center gap-1 rounded-full border border-ink/15 bg-paper px-3 py-2 text-[0.72rem] font-semibold text-ink/75 transition-all hover:border-saffron hover:text-saffron"
+                  >
+                    <Package className="h-3.5 w-3.5" /> Pledge
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onDonate(need)}
+                  className="group/btn flex items-center gap-1.5 rounded-full bg-night px-4 py-2 text-[0.74rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift"
+                >
+                  Donate
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
+                </button>
+              </div>
             ) : (
               <Link href={`/needs/${need.id}`} className="group/btn flex items-center gap-1.5 rounded-full bg-night px-4 py-2 text-[0.74rem] font-semibold text-foam transition-all hover:bg-saffron hover:shadow-lift">
                 Donate

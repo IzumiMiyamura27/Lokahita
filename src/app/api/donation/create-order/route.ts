@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { auditLogs, donations, needs, ngos } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { buildPayuFormFields } from "@/lib/payu";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { sanitizePan, sanitizeText } from "@/lib/sanitize";
 import { WorkflowError } from "@/lib/workflow";
@@ -16,6 +17,9 @@ const UNIT_COST_INR: Record<string, number> = {
   MEDICAL: 200,
   FUNDS: 1,
   VOLUNTEER_TIME: 0,
+  SHELTER: 400,
+  DISASTER_RELIEF: 500,
+  WATER_SANITATION: 250,
 };
 
 /**
@@ -101,6 +105,15 @@ export async function POST(req: Request) {
       meta: { orderId: order.orderId, amountInPaise, units, demo: order.demo },
     });
 
+    const payu = buildPayuFormFields({
+      txnid: order.orderId,
+      amountRupees,
+      productinfo: row.need.title.slice(0, 80),
+      firstname: sessionUser.name.split(" ")[0] || "Donor",
+      email: sessionUser.email,
+      origin: new URL(req.url).origin,
+    });
+
     return Response.json({
       donationId: donation.id,
       orderId: order.orderId,
@@ -110,6 +123,8 @@ export async function POST(req: Request) {
       units,
       demo: order.demo,
       paymentId: order.paymentId ?? null,
+      signature: order.signature ?? null,
+      payu,
       ngo: { name: row.ngo.name, isVerified: row.ngo.isVerified },
       need: { title: row.need.title, unit: row.need.unit },
     });

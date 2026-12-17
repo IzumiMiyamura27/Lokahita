@@ -44,6 +44,9 @@ export const needCategoryEnum = pgEnum("need_category", [
   "MEDICAL",
   "FUNDS",
   "VOLUNTEER_TIME",
+  "SHELTER",
+  "DISASTER_RELIEF",
+  "WATER_SANITATION",
 ]);
 
 export const urgencyEnum = pgEnum("urgency", ["HIGH", "MEDIUM", "LOW"]);
