@@ -278,7 +278,6 @@ export default function VerifyClient() {
                   <div className="space-y-5">
                     <StepTitle icon={<CreditCard className="h-4 w-4" />} title="Registry identifiers — validated live" />
                     <div>
-<<<<<<< HEAD
                       <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="Ten characters; the fourth character must be T, A, C or S (not personal 'P')." mono />
                       <FormatNote
                         ok={panOk}
@@ -294,23 +293,6 @@ export default function VerifyClient() {
                         touched={darpan.length > 0}
                         okText="Valid Darpan format — State/YYYY/NNNNNNN"
                         badText="Format: 2-letter State/IN + / + 4 digits + / + 7 digits"
-=======
-                      <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} hint="NGO PAN: 10 characters (5 letters, 4 digits, 1 letter). The 4th letter is the entity type: T (Trust), A (Society / AOP / BOI) or C (Section 8 company)." mono />
-                      <FormatNote
-                        ok={panOk}
-                        touched={pan.length > 0}
-                        okText="Valid NGO PAN format — e.g. AAATA1234A"
-                        badText="NGO PAN format: AAA[T/A/C]A9999A — 4th letter must be T (Trust), A (Society / AOP / BOI) or C (Section 8 company)"
-                      />
-                    </div>
-                    <div>
-                      <Field label="NITI Aayog Darpan ID" value={darpan} onChange={(v) => setDarpan(v.toUpperCase())} hint="Format: XX/YYYY/NNNNNNN (2-letter state code e.g. MH, KA, TN, or IN + / + 4 digits + / + 7 digits)." mono />
-                      <FormatNote
-                        ok={darpanOk}
-                        touched={darpan.length > 0}
-                        okText="Valid Darpan format — XX/YYYY/NNNNNNN"
-                        badText="Format: 2-letter state code (e.g. MH, KA, TN, IN) + / + 4 digits + / + 7 digits"
->>>>>>> origin/ngo
                       />
                     </div>
                   </div>
