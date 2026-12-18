@@ -78,7 +78,7 @@ export default function VerifyClient() {
   const [orgName, setOrgName] = useState("");
   const [registeredName, setRegisteredName] = useState("");
   const [mission, setMission] = useState("");
-  const [city, setCity] = useState("Mumbai");
+  const [city, setCity] = useState("");
   const [pan, setPan] = useState("");
   const [darpan, setDarpan] = useState("");
   const [docs, setDocs] = useState<Record<DocKind, DocState | null>>({
@@ -102,7 +102,7 @@ export default function VerifyClient() {
   const darpanOk = DARPAN_REGEX.test(darpan);
   const accountOk = BANK_ACCOUNT_REGEX.test(accountNumber);
   const ifscOk = IFSC_REGEX.test(ifsc);
-  const docsReady = Boolean(docs["80g"]?.done && docs.pan?.done && docs.reg?.done);
+  const docsReady = Boolean(docs["80g"]?.done && docs.pan?.done && docs.reg?.done && docs.darpan?.done);
 
   const canContinue = [
     orgName.trim().length >= 3 && registeredName.trim().length >= 3,
@@ -312,15 +312,19 @@ export default function VerifyClient() {
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <Label>Base city</Label>
-                        <select
+                        <input
+                          type="text"
+                          list="verify-cities"
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
+                          placeholder="Select or enter your city"
                           className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm font-medium outline-none focus:border-marigold"
-                        >
+                        />
+                        <datalist id="verify-cities">
                           {CITIES.map((c) => (
-                            <option key={c.name}>{c.name}</option>
+                            <option key={c.name} value={c.name} />
                           ))}
-                        </select>
+                        </datalist>
                       </div>
                       <Field label="Mission (one line)" value={mission} onChange={setMission} hint="Summarise the people or cause your organisation serves." />
                     </div>
@@ -357,7 +361,7 @@ export default function VerifyClient() {
                     <DocUploader kind="80g" label="80G certificate" desc="Income-tax exemption proof · enables donor receipts (PDF or image)" doc={docs["80g"]} onPick={uploadDoc} />
                     <DocUploader kind="pan" label="NGO PAN card" desc="Organisation PAN card (PDF or image)" doc={docs.pan} onPick={uploadDoc} />
                     <DocUploader kind="reg" label="Registration certificate" desc="Society / trust / section-8 deed (PDF or image)" doc={docs.reg} onPick={uploadDoc} />
-                    <DocUploader kind="darpan" label="NITI Aayog Darpan certificate (recommended)" desc="OCR verifies your Darpan ID & NGO name directly inside the PDF" doc={docs.darpan} onPick={uploadDoc} />
+                    <DocUploader kind="darpan" label="NITI Aayog Darpan certificate" desc="OCR verifies your Darpan ID & NGO name directly inside the PDF or image" doc={docs.darpan} onPick={uploadDoc} />
                     <UploadedDocsSummary docs={docs} kinds={["80g", "pan", "reg", "darpan"]} />
                   </div>
                 )}

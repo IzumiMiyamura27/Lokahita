@@ -75,7 +75,7 @@ export default function PostNeedClient() {
   const [category, setCategory] = useState<NeedCategory>("FOOD");
   const [urgency, setUrgency] = useState<Urgency>("MEDIUM");
   const [quantity, setQuantity] = useState(50);
-  const [city, setCity] = useState("Mumbai");
+  const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [lat, setLat] = useState(19.076);
   const [lng, setLng] = useState(72.8777);
@@ -96,6 +96,9 @@ export default function PostNeedClient() {
         if (res.ok) {
           const data = await res.json();
           if (data.ngo) setNgo(data.ngo);
+          if (data.user?.city) setCity(data.user.city);
+          if (typeof data.user?.lat === "number") setLat(data.user.lat);
+          if (typeof data.user?.lng === "number") setLng(data.user.lng);
         }
       } catch {
         // ignore

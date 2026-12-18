@@ -39,6 +39,7 @@ export async function GET() {
       doc80gUrl: verification.doc80gUrl,
       docPanUrl: verification.docPanUrl,
       docRegCertUrl: verification.docRegCertUrl,
+      docDarpanUrl: verification.docDarpanUrl,
       docPassbookUrl: verification.docPassbookUrl,
       aiFuzzyMatchScore: verification.aiFuzzyMatchScore,
       aiOcrText: verification.aiOcrText,
@@ -162,13 +163,18 @@ export async function POST(req: Request) {
     ...(body.upiQrUrl?.trim() ? { upiQrUrl: body.upiQrUrl.trim() } : {}),
   }).where(eq(ngos.id, ngo.id));
 
+  const docUrls = [body.docDarpanUrl, body.docRegCertUrl, body.docPanUrl, body.doc80gUrl, body.docPassbookUrl];
   const [kycResult, ocrResult] = await Promise.all([
     verifyDarpanWithKycProvider(cleanDarpan, body.registeredName),
     verifyUploadedDocumentsOcr({
-      docUrls: [body.docDarpanUrl, body.docRegCertUrl, body.docPanUrl, body.doc80gUrl],
+      docUrls,
       expectedDarpan: cleanDarpan,
       expectedPan: cleanPan,
       expectedName: body.registeredName,
+      expectedIfsc: body.bankIfsc,
+      expectedAccount: body.bankAccountNumber,
+      expectedHolder: body.bankAccountHolderName,
+      passbookUrl: body.docPassbookUrl,
     }),
   ]);
 
@@ -179,43 +185,82 @@ export async function POST(req: Request) {
     );
   }
 
+  const hasUploadedDocs = docUrls.some(Boolean);
+  const ocrRan = !ocrResult.summary.startsWith("OCR skipped") && !ocrResult.summary.startsWith("No uploaded documents");
+  const ocrHits =
+    (ocrResult.panFound ? 1 : 0) +
+    (ocrResult.darpanFound ? 1 : 0) +
+    (ocrResult.nameFound ? 1 : 0) +
+    (ocrResult.bankVerified ? 1 : 0);
+  const ocrDenominator = body.docPassbookUrl ? 4 : 3;
+  const docMismatch = hasUploadedDocs && ocrRan && !ocrResult.panFound && !ocrResult.darpanFound;
+  const bankMismatch = Boolean(body.docPassbookUrl) && ocrRan && !ocrResult.bankVerified;
+  const autoRejectedByOcr = docMismatch || bankMismatch;
+  const finalScore = !hasUploadedDocs
+    ? Math.round(screen.fuzzy_match_score * 0.5)
+    : ocrHits === 0
+      ? Math.round(screen.fuzzy_match_score * 0.3)
+      : ocrHits < ocrDenominator
+        ? Math.round(screen.fuzzy_match_score * 0.5 + (ocrHits / ocrDenominator) * 50)
+        : Math.round(screen.fuzzy_match_score * 0.6 + 40);
+
   const combinedOcrText = [
-    screen.ocr_text,
+    autoRejectedByOcr ? "AUTO-REJECTED (Document Mismatch)" : screen.ocr_text,
     ocrResult.summary,
-    kycResult.configured ? kycResult.message : "KYC API: pending DARPAN_API_KEY",
+    ...(kycResult.configured ? [kycResult.message] : []),
   ].join(" | ");
+
+  const autoRejectReason = bankMismatch && !docMismatch
+    ? "Auto-rejected by OCR: Uploaded bank passbook does not match the entered IFSC, account number, or holder name."
+    : "Auto-rejected by OCR: Uploaded documents do not match the entered PAN, Darpan ID, or bank details.";
 
   const [verification] = await db
     .insert(ngoVerifications)
     .values({
       ngoId: ngo.id,
-      status: "PENDING_VERIFICATION",
+      status: autoRejectedByOcr ? "REJECTED" : "PENDING_VERIFICATION",
       darpanId: cleanDarpan,
       panNumber: cleanPan,
       doc80gUrl: body.doc80gUrl ?? null,
       docPanUrl: body.docPanUrl ?? null,
-      docRegCertUrl: body.docRegCertUrl ?? body.docDarpanUrl ?? null,
+      docRegCertUrl: body.docRegCertUrl ?? null,
+      docDarpanUrl: body.docDarpanUrl ?? null,
       docPassbookUrl: body.docPassbookUrl ?? null,
       bankAccountNumber: body.bankAccountNumber ?? null,
       bankIfsc: body.bankIfsc ?? null,
       bankAccountHolderName: body.bankAccountHolderName,
-      aiFuzzyMatchScore: screen.fuzzy_match_score,
+      aiFuzzyMatchScore: finalScore,
       aiOcrText: combinedOcrText,
+      ...(autoRejectedByOcr ? { rejectionReason: autoRejectReason, reviewedAt: new Date() } : {}),
     })
     .returning();
 
   await db.insert(auditLogs).values({
     actorId: sessionUser.id,
-    action: "NGO_VERIFICATION_SUBMITTED",
+    action: autoRejectedByOcr ? "NGO_VERIFICATION_AUTO_REJECTED" : "NGO_VERIFICATION_SUBMITTED",
     entityType: "ngo_verifications",
     entityId: verification.id,
     meta: {
-      risk_level: screen.risk_level,
-      fuzzy: screen.fuzzy_match_score,
+      risk_level: autoRejectedByOcr ? "HIGH" : screen.risk_level,
+      fuzzy: finalScore,
       ocrVerified: ocrResult.ocrVerified,
       kycVerified: kycResult.verified,
     },
   });
+
+  if (autoRejectedByOcr) {
+    return Response.json(
+      {
+        error: autoRejectReason,
+        ngoId: ngo.id,
+        verificationId: verification.id,
+        status: "REJECTED",
+        ocr: ocrResult,
+        kyc: kycResult,
+      },
+      { status: 422 },
+    );
+  }
 
   return Response.json({
     ngoId: ngo.id,

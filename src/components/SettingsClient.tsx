@@ -28,13 +28,20 @@ interface SettingsUser {
 
 function splitCityAndAddress(fullCity: string | null): { address: string; city: string } {
   const raw = (fullCity ?? "").trim();
-  if (!raw) return { address: "", city: "Mumbai" };
+  if (!raw) return { address: "", city: "" };
   const matched = CITIES.find((c) => raw.toLowerCase().endsWith(c.name.toLowerCase()));
   if (matched) {
     const prefix = raw.slice(0, raw.length - matched.name.length).replace(/,\s*$/, "").trim();
     return { address: prefix, city: matched.name };
   }
-  return { address: raw, city: "Mumbai" };
+  const lastComma = raw.lastIndexOf(",");
+  if (lastComma > 0) {
+    return {
+      address: raw.slice(0, lastComma).trim(),
+      city: raw.slice(lastComma + 1).trim(),
+    };
+  }
+  return { address: "", city: raw };
 }
 
 export default function SettingsClient({ initialUser }: { initialUser: SettingsUser }) {

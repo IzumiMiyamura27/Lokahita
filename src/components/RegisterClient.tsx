@@ -49,7 +49,7 @@ export default function RegisterClient() {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [role, setRole] = useState<Role>("DONOR");
-  const [city, setCity] = useState("Mumbai");
+  const [city, setCity] = useState("");
   const [locality, setLocality] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -240,6 +240,7 @@ export default function RegisterClient() {
           <div>
             <label className="mb-1.5 block text-[0.66rem] font-semibold tracking-widest text-ink/50 uppercase">City</label>
             <select
+              required
               value={city}
               onChange={(e) => {
                 setCity(e.target.value);
@@ -248,8 +249,9 @@ export default function RegisterClient() {
               }}
               className="w-full rounded-xl border border-ink/10 bg-cream px-4 py-3.5 text-sm font-medium outline-none focus:border-marigold"
             >
+              <option value="">Select your city…</option>
               {CITIES.map((c) => (
-                <option key={c.name}>{c.name}</option>
+                <option key={c.name} value={c.name}>{c.name}</option>
               ))}
             </select>
           </div>

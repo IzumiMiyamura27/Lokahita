@@ -778,9 +778,21 @@ def similarity(payload: dict[str, str]) -> dict[str, Any]:
     return {"cosine": round(cosine_similarity(left, right), 6)}
 
 
+_RAPID_OCR = None
+
+
+def _get_rapid_ocr():
+    global _RAPID_OCR
+    if _RAPID_OCR is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _RAPID_OCR = RapidOCR()
+    return _RAPID_OCR
+
+
 @app.post("/ai/ocr-document")
 def ocr_document(payload: dict[str, Any]) -> dict[str, Any]:
-    """Extract text from an uploaded PDF/document and verify Darpan ID, PAN, and NGO name."""
+    """Extract text from an uploaded PDF or image using pypdf + local RapidOCR (+ Gemini Vision fallback)."""
     import base64
     import io
 
@@ -789,6 +801,9 @@ def ocr_document(payload: dict[str, Any]) -> dict[str, Any]:
     expected_darpan = str(payload.get("expected_darpan") or "").strip().upper()
     expected_pan = str(payload.get("expected_pan") or "").strip().upper()
     expected_name = str(payload.get("expected_name") or "").strip().lower()
+    expected_ifsc = str(payload.get("expected_ifsc") or "").strip().upper()
+    expected_account = "".join(ch for ch in str(payload.get("expected_account") or "") if ch.isdigit())
+    expected_holder = str(payload.get("expected_holder") or "").strip().lower()
 
     if not content_b64:
         return {
@@ -811,30 +826,72 @@ def ocr_document(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     extracted = ""
-    if "pdf" in mime_type or raw_bytes[:4] == b"%PDF":
+    is_pdf = "pdf" in mime_type or raw_bytes[:4] == b"%PDF"
+    if is_pdf:
         try:
             from pypdf import PdfReader
 
             reader = PdfReader(io.BytesIO(raw_bytes))
             parts = [(page.extract_text() or "") for page in reader.pages[:8]]
             extracted = "\n".join(parts).strip()
+
+            # If scanned PDF has no text layer, OCR embedded page images locally
+            if len(extracted) < 20:
+                ocr = _get_rapid_ocr()
+                img_texts: list[str] = []
+                for page in reader.pages[:4]:
+                    for img_file in getattr(page, "images", []):
+                        res, _ = ocr(img_file.data)
+                        if res:
+                            img_texts.extend(item[1] for item in res if len(item) > 1)
+                if img_texts:
+                    extracted = "\n".join(img_texts).strip()
         except Exception as exc:
-            LOGGER.warning("pypdf extraction failed: %s", exc)
+            LOGGER.warning("PDF/OCR extraction failed: %s", exc)
+    else:
+        try:
+            ocr = _get_rapid_ocr()
+            res, _ = ocr(raw_bytes)
+            if res:
+                extracted = "\n".join(item[1] for item in res if len(item) > 1).strip()
+        except Exception as exc:
+            LOGGER.warning("RapidOCR image extraction failed: %s", exc)
+
+    # Optional Gemini Vision fallback if local extraction produced nothing
+    if len(extracted) < 10:
+        detected_mime = "application/pdf" if is_pdf else (mime_type or "image/png")
+        vision_text = gemini.ocr_with_gemini(raw_bytes, detected_mime)
+        if vision_text:
+            extracted = vision_text
 
     upper = extracted.upper()
     lower = extracted.lower()
     darpan_found = bool(expected_darpan and expected_darpan in upper)
     pan_found = bool(expected_pan and expected_pan in upper)
 
-    name_tokens = [t for t in expected_name.split() if len(t) >= 3]
+    stop_words = {"ngo", "trust", "foundation", "society", "charitable", "mission", "welfare", "india", "seva", "mandal"}
+    name_tokens = [t for t in expected_name.split() if len(t) >= 3 and t not in stop_words]
     matched_tokens = sum(1 for t in name_tokens if t in lower)
     name_found = bool(name_tokens and matched_tokens >= max(1, (len(name_tokens) + 1) // 2))
 
-    ocr_verified = bool(extracted) and (darpan_found or pan_found or name_found)
+    digits_only = "".join(ch for ch in extracted if ch.isdigit())
+    ifsc_found = bool(expected_ifsc and expected_ifsc in upper)
+    acct_tail = expected_account[-6:] if len(expected_account) >= 6 else expected_account
+    account_found = bool(acct_tail and (expected_account in digits_only or acct_tail in digits_only))
+    holder_tokens = [t for t in expected_holder.split() if len(t) >= 3 and t not in stop_words]
+    holder_matched = sum(1 for t in holder_tokens if t in lower)
+    holder_found = bool(holder_tokens and holder_matched >= max(1, (len(holder_tokens) + 1) // 2))
+    bank_verified = bool(extracted) and (ifsc_found or account_found or holder_found)
+
+    ocr_verified = bool(extracted) and (darpan_found or pan_found or name_found or bank_verified)
     return {
         "extracted_text": extracted[:2000],
         "darpan_found": darpan_found,
         "pan_found": pan_found,
         "name_found": name_found,
+        "ifsc_found": ifsc_found,
+        "account_found": account_found,
+        "holder_found": holder_found,
+        "bank_verified": bank_verified,
         "ocr_verified": ocr_verified,
     }

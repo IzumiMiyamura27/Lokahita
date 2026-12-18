@@ -34,6 +34,7 @@ interface QueueItem {
   doc80gUrl: string | null;
   docPanUrl: string | null;
   docRegCertUrl: string | null;
+  docDarpanUrl?: string | null;
   docPassbookUrl: string | null;
   aiFuzzyMatchScore: number | null;
   aiOcrText: string | null;
@@ -84,6 +85,7 @@ const DOC_TABS = [
   { key: "80g", label: "80G Certificate" },
   { key: "pan", label: "PAN Card" },
   { key: "reg", label: "Registration" },
+  { key: "darpan", label: "Darpan Certificate" },
   { key: "cheque", label: "Bank Proof" },
 ] as const;
 
@@ -542,40 +544,61 @@ export default function AdminClient() {
                           <><AlertTriangle className="h-3 w-3" /> High risk — review closely</>
                         )}
                       </p>
-                      <p className="mt-4 w-full rounded-lg bg-night/95 px-3 py-2.5 font-mono text-[0.6rem] leading-relaxed text-marigold/80">
-                        {selected.aiOcrText?.split("\n")[1]?.slice(0, 64) ?? "OCR text unavailable"}…
+                      <p className="mt-4 w-full break-words rounded-lg bg-night/95 px-3 py-2.5 font-mono text-[0.6rem] leading-relaxed text-marigold/85">
+                        {selected.aiOcrText || "OCR text unavailable"}
                       </p>
                     </div>
                   </div>
 
                   {/* doc viewer */}
                   <div className="p-6 md:p-8">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {DOC_TABS.map((t) => (
-                        <button
-                          key={t.key}
-                          onClick={() => setDocTab(t.key)}
-                          className={`flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[0.7rem] font-semibold transition-all ${
-                            docTab === t.key ? "border-night bg-night text-foam" : "border-ink/12 bg-paper text-ink/60 hover:border-ink/30"
-                          }`}
-                        >
-                          <FileText className="h-3 w-3" /> {t.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {DOC_TABS.map((t) => (
+                          <button
+                            key={t.key}
+                            onClick={() => setDocTab(t.key)}
+                            className={`flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[0.7rem] font-semibold transition-all ${
+                              docTab === t.key ? "border-night bg-night text-foam" : "border-ink/12 bg-paper text-ink/60 hover:border-ink/30"
+                            }`}
+                          >
+                            <FileText className="h-3 w-3" /> {t.label}
+                          </button>
+                        ))}
+                      </div>
+                      {(() => {
+                        const docMap = {
+                          "80g": selected.doc80gUrl,
+                          pan: selected.docPanUrl,
+                          reg: selected.docRegCertUrl,
+                          darpan: selected.docDarpanUrl ?? null,
+                          cheque: selected.docPassbookUrl ?? null,
+                        };
+                        const activeUrl = docMap[docTab];
+                        return activeUrl ? (
+                          <a
+                            href={activeUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-3.5 py-1.5 text-[0.7rem] font-semibold text-saffron hover:border-marigold"
+                          >
+                            Open full file <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : null;
+                      })()}
                     </div>
                     <div className="mt-4 overflow-hidden rounded-2xl border border-ink/10 bg-parch/50">
-                      {({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: selected.docPassbookUrl })[docTab] ? (
-                        <iframe
-                          key={`${selected.id}-${docTab}`}
-                          src={({ "80g": selected.doc80gUrl, pan: selected.docPanUrl, reg: selected.docRegCertUrl, cheque: selected.docPassbookUrl })[docTab]!}
-                          title="Submitted compliance document"
-                          className="h-[420px] w-full"
-                        />
-                      ) : (
-                        <div className="grid h-[420px] place-items-center p-8 text-center text-sm text-ink/55">
-                          No document was uploaded for this item. Review the submitted account details and request the missing bank proof.
-                        </div>
-                      )}
+                      <DocumentPreview
+                        url={
+                          ({
+                            "80g": selected.doc80gUrl,
+                            pan: selected.docPanUrl,
+                            reg: selected.docRegCertUrl,
+                            darpan: selected.docDarpanUrl ?? null,
+                            cheque: selected.docPassbookUrl ?? null,
+                          })[docTab]
+                        }
+                      />
                     </div>
 
                     {selected.status === "PENDING_VERIFICATION" || selected.status === "RESUBMISSION_REQUIRED" ? (
@@ -1040,4 +1063,77 @@ function StatusMini({ status, dark }: { status: string; dark?: boolean }) {
       {label}
     </span>
   );
+}
+
+function DocumentPreview({ url }: { url: string | null | undefined }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [mime, setMime] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!url) {
+      setBlobUrl(null);
+      setMime("");
+      setErr("");
+      return;
+    }
+    let alive = true;
+    let created: string | null = null;
+    setLoading(true);
+    setErr("");
+    fetch(url, { credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Could not load document");
+        const blob = await res.blob();
+        if (!alive) return;
+        created = URL.createObjectURL(blob);
+        setMime(blob.type || res.headers.get("Content-Type") || "");
+        setBlobUrl(created);
+      })
+      .catch((e) => {
+        if (alive) setErr(e instanceof Error ? e.message : "Could not load document");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    return () => {
+      alive = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [url]);
+
+  if (!url) {
+    return (
+      <div className="grid h-[420px] place-items-center p-8 text-center text-sm text-ink/55">
+        No document was uploaded for this item.
+      </div>
+    );
+  }
+  if (loading) {
+    return (
+      <div className="grid h-[420px] place-items-center p-8 text-center text-xs text-ink/55">
+        <div className="flex flex-col items-center gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-saffron" />
+          <span>Decrypting & loading document…</span>
+        </div>
+      </div>
+    );
+  }
+  if (err || !blobUrl) {
+    return (
+      <div className="grid h-[420px] place-items-center p-8 text-center text-sm text-terra">
+        {err || "Preview unavailable — use 'Open full file' above."}
+      </div>
+    );
+  }
+  if (mime.startsWith("image/")) {
+    return (
+      <div className="flex h-[420px] w-full items-center justify-center bg-paper p-3">
+        <img src={blobUrl} alt="Submitted compliance document" className="max-h-full max-w-full rounded-lg object-contain shadow-sm" />
+      </div>
+    );
+  }
+  return <iframe src={blobUrl} title="Submitted compliance document" className="h-[420px] w-full" />;
 }

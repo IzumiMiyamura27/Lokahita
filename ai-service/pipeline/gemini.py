@@ -77,3 +77,37 @@ def extract_need_with_gemini(raw_text: str) -> dict[str, Any] | None:
     except Exception as exc:
         LOGGER.warning("Gemini structured extraction failed, falling back to NLP heuristics: %s", exc)
         return None
+
+
+def ocr_with_gemini(raw_bytes: bytes, mime_type: str) -> str | None:
+    """Extract verbatim text from an uploaded image or scanned PDF via Gemini Vision."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key or not raw_bytes:
+        return None
+    safe_mime = mime_type if mime_type in ("application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp") else "image/png"
+    if safe_mime == "image/jpg":
+        safe_mime = "image/jpeg"
+    try:
+        import google.generativeai as genai
+
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel(MODEL_NAME)
+        response = model.generate_content(
+            [
+                {
+                    "mime_type": safe_mime,
+                    "data": raw_bytes,
+                },
+                (
+                    "Extract all visible text verbatim from this document "
+                    "(PAN card, 80G certificate, NGO Darpan certificate, or registration certificate). "
+                    "Preserve every ID number, Darpan ID, PAN, and organisation name exactly as printed."
+                ),
+            ],
+            generation_config={"temperature": 0.0, "max_output_tokens": 2048},
+        )
+        text = (response.text or "").strip()
+        return text or None
+    except Exception as exc:
+        LOGGER.warning("Gemini Vision OCR failed: %s", exc)
+        return None
