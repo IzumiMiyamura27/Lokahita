@@ -6,5 +6,7 @@ node_modules/
 tsconfig.tsbuildinfo
 **/__pycache__/
 *.pyc
+__pycache__/
+backend/target/
 /.private-documents/
 /receipts/
